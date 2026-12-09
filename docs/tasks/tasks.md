@@ -30,6 +30,8 @@ contents
 > * [A new line in a tab-indented file is indented with spaces](/docs/tasks/a-new-line-in-a-tab-indented-file-is-indented-with-spaces.md)
 > * [A flow item inserted mid-list goes between a comment and its item](/docs/tasks/a-flow-item-inserted-mid-list-goes-between-a-comment-and-its-item.md)
 > * [Deleting the only child of a one-line plist container is refused](/docs/tasks/deleting-the-only-child-of-a-one-line-plist-container-is-refused.md)
+> * [Deleting the only entry of a figl block mapping is refused](/docs/tasks/deleting-the-only-entry-of-a-figl-block-mapping-is-refused.md)
+> * [A dotted key in a figl flow object cannot be deleted](/docs/tasks/a-dotted-key-in-a-figl-flow-object-cannot-be-deleted.md)
 ```
 
 # Tasks

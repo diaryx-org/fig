@@ -966,11 +966,26 @@
       ]
     },
     {
-      "id": "delete leaving an ANCESTOR header childless fails safely",
-      "note": "Zig error FigEmptyContainer. The documented residual edge (module doc \"Scope\"): removing `a.b` leaves the `a` header with nothing under it. The cascade delete is deliberately not implied; `FigEmptyContainer` on the reparse rolls the edit back instead of leaving a bare childless container behind.",
+      "id": "delete leaving an ANCESTOR header childless leaves it an empty mapping",
+      "note": "Removing `a.b` leaves the `a` header with nothing under it, which figl reads as an error (`FigEmptyContainer`). The cascade delete is deliberately not implied; `a` is left `a = {}`, as an emptied list is left `a = []`.",
       "source": "a\n> b\n>> x = 1\nother = 1\n",
       "steps": [
-        { "op": "deleteContainer", "args": [["a", "b"]], "expect": { "ok": false, "status": "ParseError" } }
+        { "op": "deleteContainer", "args": [["a", "b"]], "expect": { "ok": true, "source": "a = {}\nother = 1\n" } }
+      ]
+    },
+    {
+      "id": "deleting the only entry of a block mapping leaves it an empty mapping [1]",
+      "note": "A mapping under a header line of its own keeps the header and its comments.",
+      "source": "a = 1\n# about server\nserver  # note\n> port = 8080\nb = 2\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["server", "port"]], "expect": { "ok": true, "source": "a = 1\n# about server\nserver = {}  # note\nb = 2\n" } }
+      ]
+    },
+    {
+      "id": "deleting the only entry of a block mapping leaves it an empty mapping [2]",
+      "source": "database\n> host = localhost\n> pool\n> > size = 10\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["database", "pool", "size"]], "expect": { "ok": true, "source": "database\n> host = localhost\n> pool = {}\n" } }
       ]
     },
     {

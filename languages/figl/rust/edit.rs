@@ -37,8 +37,8 @@
 //! `replaceValAtPath` overwriting a re-entered/scattered container's entire
 //! value in ONE splice still carries a narrow gap (it replaces the node's
 //! widened span, which is not region-aware); the reparse-rollback net keeps
-//! it safe. And deleting a container whose removal leaves an ANCESTOR header
-//! childless still rolls back via `FigEmptyContainer` — the cascade is
+//! it safe. A delete whose removal leaves an ANCESTOR header childless leaves
+//! it `key = {}`, as an emptied list is left `key = []`; the cascade is
 //! deliberately not implied by a delete of the child path.
 
 use super::parser;

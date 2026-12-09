@@ -1414,12 +1414,14 @@ lines — the creating line and each re-open — into `Document.node_regions`
 *emits* verbatim re-entered headers (a second flat-sibling run re-enters its
 section header), so delete/move/reorder must handle them, not merely fail
 safe. `deleteKey` still refuses a block-container-valued key outright
-(`error.CannotDeleteSection`) — use `deleteContainer` for that. Two
-documented residual edges, both fail-safe via the reparse-rollback net:
-replacing a re-entered/scattered container's entire value in one
-`replaceValAtPath` splice (span-based, not region-aware), and a delete that
-leaves an *ancestor* header childless (`FigEmptyContainer` rolls it back; the
-cascade delete is deliberately not implied).
+(`error.CannotDeleteSection`) — use `deleteContainer` for that. One
+documented residual edge, fail-safe via the reparse-rollback net: replacing a
+re-entered/scattered container's entire value in one `replaceValAtPath`
+splice (span-based, not region-aware). A delete that leaves an *ancestor*
+header childless leaves it `key = {}`, as one that empties a list leaves
+`key = []`; the cascade delete is deliberately not implied. A mapping made
+only by a dotted key (`a` in `a.b = 1`) has no header line, and goes with
+its last entry.
 
 ## Resolved (this round)
 

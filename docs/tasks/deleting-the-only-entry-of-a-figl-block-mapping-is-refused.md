@@ -1,13 +1,18 @@
 ```fig
 title = Deleting the only entry of a figl block mapping is refused
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = Deleting the last entry of a figl mapping under a header line, or the last container under an ancestor header, leaves the header with nothing under it, which figl reads as FigEmptyContainer, so the edit is refused; an emptied figl list is left `key = []`, and the mapping's twin is `key = {}`
 ```
 
 # Deleting the only entry of a figl block mapping is refused
+
+**Status.** Done, in ``fix(editor): leave an emptied figl mapping `key = {}` ``.
+`emptied_section` writes `empty_map_literal` after the key for the only entry
+of a mapping whose key ends its line (`header_stands_alone`); the figl docs and
+edit fixtures say so.
 
 **Where.** `splice_out_entry` and `delete_section` in
 `rust/fig-core/src/editor/mod.rs`. They delete the entry's lines and leave its

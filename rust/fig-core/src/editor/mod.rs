@@ -2789,6 +2789,18 @@ impl<'l> Editor<'l> {
             prev_end = Some(parsed.span(&c).end);
             sib = parsed.ast.next(&c);
         }
+        // The only entry of a mapping hanging under a header key (figl's
+        // `server` over `> port = 8080`): the mapping's lines are its
+        // entries', so it is left as the format's empty mapping after the
+        // key, `server = {}`, as an emptied list is left `xs = []`.
+        if prev_end.is_none() && next_start.is_none() && parent.id != parsed.ast.root {
+            if let Some(empty) = syn.empty_map_literal.filter(|e| !e.is_empty()) {
+                if self.header_stands_alone(&parsed, parent) && self.emptied_section(&parsed, parent, empty)? {
+                    return Ok(());
+                }
+            }
+        }
+        let source = &self.source[..];
         let shares_start = prev_end.is_some_and(|e| line_start_before(source, e.saturating_sub(1)) == line_start);
         let shares_end = next_start
             .is_some_and(|s| line_start_before(source, s) == line_start_before(source, span.end.saturating_sub(1)));
@@ -3482,6 +3494,28 @@ impl<'l> Editor<'l> {
             }
             return Ok(true);
         }
+        self.emptied_section(parsed, node, empty)
+    }
+
+    /// Whether the mapping `node` is named by a header line of its own:
+    /// its key, written last on a line where nothing but a comment follows
+    /// it. A mapping made only by a dotted key (figl's `a` in `a.b = 1`)
+    /// has none, and goes with its last entry.
+    fn header_stands_alone(&self, parsed: &Document, node: Node<'_>) -> bool {
+        let Some(kv) = parsed.ast.parent_of(node.id) else { return false };
+        let NodeKind::KeyValue(e) = parsed.ast.kind_of(kv) else { return false };
+        let key = parsed.span(&parsed.ast.node(e.key));
+        let source = &self.source[..];
+        let i = first_non_space(source, key.end);
+        i >= source.len() || source[i] == b'\n' || source[i] == b'\r' || self.line_end_comment(key.end, b"").is_some()
+    }
+
+    /// Delete the only child of the section `node` hanging under a header
+    /// key, leaving the key and `empty` after it (`xs = []`, `server =
+    /// {}`), and return whether it did; false leaves the delete to the
+    /// caller. The key's line keeps its prefix and the comment ending it,
+    /// and the comment block above it stays. See `emptied_section_seq`.
+    fn emptied_section(&mut self, parsed: &Document, node: Node<'_>, empty: &[u8]) -> Result<bool> {
         if !parsed.is_section(&node) {
             return Ok(false);
         }
@@ -4948,6 +4982,19 @@ impl<'l> Editor<'l> {
         // `remove_seq_item` leaves it; the items after any other keep
         // what addresses them (`following_edits`).
         let mut edits: Vec<PathEdit> = Vec::new();
+        // A mapping's only entry leaves the mapping, emptied, as
+        // `delete_key` leaves it (`server = {}`).
+        if let Some(map) = parsed.ast.parent_of(node.id).and_then(|kv| parsed.ast.parent_of(kv)) {
+            let map = parsed.ast.node(map);
+            let only = matches!(map.kind, NodeKind::Mapping(Some(f)) if parsed.ast.node(f).next_sibling.is_none());
+            if only && map.id != parsed.ast.root {
+                if let Some(empty) = self.syntax().empty_map_literal.filter(|e| !e.is_empty()) {
+                    if self.header_stands_alone(&parsed, map) && self.emptied_section(&parsed, map, empty)? {
+                        return Ok(());
+                    }
+                }
+            }
+        }
         if let Some(p) = parsed.ast.parent_of(node.id) {
             let seq = parsed.ast.node(p);
             if matches!(seq.kind, NodeKind::Sequence(Some(f)) if f == node.id) && parsed.ast.next(&node).is_none() {

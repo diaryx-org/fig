@@ -32,6 +32,7 @@ contents
 > * [Deleting the only child of a one-line plist container is refused](/docs/tasks/deleting-the-only-child-of-a-one-line-plist-container-is-refused.md)
 > * [Deleting the only entry of a figl block mapping is refused](/docs/tasks/deleting-the-only-entry-of-a-figl-block-mapping-is-refused.md)
 > * [A dotted key in a figl flow object cannot be deleted](/docs/tasks/a-dotted-key-in-a-figl-flow-object-cannot-be-deleted.md)
+> * [Emptying a figl list item's mapping is refused](/docs/tasks/emptying-a-figl-list-items-mapping-is-refused.md)
 ```
 
 # Tasks

@@ -29,6 +29,7 @@ contents
 > * [Deleting the last flow member under a commented line is refused](/docs/tasks/deleting-the-last-flow-member-under-a-commented-line-is-refused.md)
 > * [A new line in a tab-indented file is indented with spaces](/docs/tasks/a-new-line-in-a-tab-indented-file-is-indented-with-spaces.md)
 > * [A flow item inserted mid-list goes between a comment and its item](/docs/tasks/a-flow-item-inserted-mid-list-goes-between-a-comment-and-its-item.md)
+> * [Deleting the only child of a one-line plist container is refused](/docs/tasks/deleting-the-only-child-of-a-one-line-plist-container-is-refused.md)
 ```
 
 # Tasks

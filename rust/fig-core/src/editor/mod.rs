@@ -5493,22 +5493,69 @@ impl<'l> Editor<'l> {
     /// trailing comma isn't doubled into an empty element — and so a
     /// separated sequence's trailing separator stays trailing. The
     /// separator before the new item is laid out as the sequence is
-    /// (`write_joint`).
+    /// (`write_joint`). A last item whose line ends in a trailing comment
+    /// keeps it: the new item goes after the comment
+    /// (`append_past_comment`). The first item of an empty sequence takes
+    /// a line of its own when the closer stands on one (`first_item_line`).
     fn insert_flow_item(&mut self, parsed: &Document, node: Node<'_>, span: Span, non_empty: bool, value_text: &[u8]) -> Result<()> {
         let joint = self.joint_of(parsed, node);
         if !joint.declared {
             self.require_flow_value(value_text)?;
         }
-        let mut out = Vec::new();
-        if non_empty {
-            let last = present(parsed.ast.last_child(&node)?)?;
-            let last_end = parsed.span(&last).end;
-            self.write_joint(&mut out, parsed, node, joint)?;
-            out.extend_from_slice(value_text);
-            return self.splice_lines(Span::new(last_end, last_end), &out);
+        if !non_empty {
+            if let Some((at, out)) = self.first_item_line(parsed, node, span, value_text) {
+                return self.splice_lines(Span::new(at, at), &out);
+            }
+            let at = self.flow_body_start(parsed, node, span);
+            return self.splice_lines(Span::new(at, at), value_text);
         }
-        let at = self.flow_body_start(parsed, node, span);
-        self.splice_lines(Span::new(at, at), value_text)
+        let last = present(parsed.ast.last_child(&node)?)?;
+        let last_end = parsed.span(&last).end;
+        if let Some((at, out)) = self.append_past_comment(parsed, node, last_end, joint, value_text)? {
+            return self.splice_lines(at, &out);
+        }
+        let mut out = Vec::new();
+        self.write_joint(&mut out, parsed, node, joint)?;
+        out.extend_from_slice(value_text);
+        self.splice_lines(Span::new(last_end, last_end), &out)
+    }
+
+    /// An append after a last item, ending at `last_end`, whose line ends
+    /// in a trailing comment: that comment is the item's, so the new item
+    /// goes on a line of its own after it, at the first item's column. The
+    /// old item takes the joint's token before its comment when it has
+    /// none (`"x" # c` → `"x", # c`); when it has one, the new item takes
+    /// one too, so a trailing separator stays trailing. As the span to
+    /// replace and what replaces it, or `None` when no comment ends the
+    /// line or the separator breaks lines itself.
+    fn append_past_comment(
+        &self,
+        parsed: &Document,
+        node: Node<'_>,
+        last_end: usize,
+        joint: Joint<'_>,
+        value_text: &[u8],
+    ) -> Result<Option<(Span, Vec<u8>)>> {
+        if joint.breaks_line() {
+            return Ok(None);
+        }
+        let Some(comment) = self.line_end_comment(last_end, joint.token) else { return Ok(None) };
+        let source = &self.source[..];
+        let first = present(parsed.ast.child(&node)?)?;
+        let col = column_of(source, parsed.span(&first).start);
+        let separated = !joint.token.is_empty() && trim(&source[last_end..comment.start], b" \t") == joint.token;
+        let mut out = Vec::new();
+        if !separated {
+            out.extend_from_slice(joint.token);
+        }
+        out.extend_from_slice(&source[last_end..comment.end]);
+        out.push(b'\n');
+        out.resize(out.len() + col, b' ');
+        out.extend_from_slice(value_text);
+        if separated {
+            out.extend_from_slice(joint.token);
+        }
+        Ok(Some((Span::new(last_end, comment.end), out)))
     }
 
     /// Insert `value_text` into the flow sequence `node`/`span` as the
@@ -5517,7 +5564,8 @@ impl<'l> Editor<'l> {
     /// padding or indent before it stays before the new item, and
     /// `before` follows the new item after the separator `write_joint`
     /// lays out — or, when not `laid_out`, after the separator as written
-    /// on one line.
+    /// on one line, unless `before` stands on a line of its own
+    /// (`own_line_indent`): then on a line of its own at the same indent.
     fn insert_flow_item_before(
         &mut self,
         parsed: &Document,
@@ -5536,6 +5584,10 @@ impl<'l> Editor<'l> {
             Some(b) => {
                 if laid_out || joint.declared {
                     self.write_joint(&mut out, parsed, node, joint)?;
+                } else if let Some(indent) = self.own_line_indent(parsed, node, b)? {
+                    out.extend_from_slice(joint.token);
+                    out.push(b'\n');
+                    out.extend_from_slice(&indent);
                 } else {
                     out.extend_from_slice(joint.lead);
                     out.extend_from_slice(joint.token);
@@ -5543,9 +5595,52 @@ impl<'l> Editor<'l> {
                 }
                 parsed.span(&b).start
             }
-            None => self.flow_body_start(parsed, node, span),
+            None => match self.first_item_line(parsed, node, span, value_text) {
+                Some((at, line)) => return self.splice_lines(Span::new(at, at), &line),
+                None => self.flow_body_start(parsed, node, span),
+            },
         };
         self.splice_lines(Span::new(at, at), &out)
+    }
+
+    /// The indent of the item `item` of the flow sequence `node` when it
+    /// stands on a line of its own: nothing but space before it on its
+    /// line, and no other item after it there — the next item on a later
+    /// line, or, for the last, the closer. `None` otherwise.
+    fn own_line_indent(&self, parsed: &Document, node: Node<'_>, item: Node<'_>) -> Result<Option<Vec<u8>>> {
+        let source = &self.source[..];
+        let item_span = parsed.span(&item);
+        let line = line_start_before(source, item_span.start);
+        if first_non_space(source, line) != item_span.start {
+            return Ok(None);
+        }
+        let alone = match parsed.ast.next(&item) {
+            Some(next) => line_start_before(source, parsed.span(&next).start) != line,
+            None => self.flow_is_multi_line(parsed, node, parsed.span(&node), item_span.end)?,
+        };
+        Ok(alone.then(|| source[line..item_span.start].to_vec()))
+    }
+
+    /// The first item of the EMPTY flow sequence `node`/`span` when its
+    /// closer stands on a line of its own: a line before the closer's,
+    /// indented one `indent_unit` past it, as where it goes and what goes
+    /// there. `None` for a sequence on one line or an open one.
+    fn first_item_line(&self, parsed: &Document, node: Node<'_>, span: Span, value_text: &[u8]) -> Option<(usize, Vec<u8>)> {
+        if self.is_open(parsed, node) {
+            return None;
+        }
+        let source = &self.source[..];
+        let syn = self.syntax();
+        let close = span.end.checked_sub(1)?;
+        let line = line_start_before(source, close);
+        if first_non_space(source, line) != close || line <= flow_open_end(source, span, syn.flow_map_open) {
+            return None;
+        }
+        let mut out = source[line..close].to_vec();
+        out.extend_from_slice(syn.indent_unit);
+        out.extend_from_slice(value_text);
+        out.push(b'\n');
+        Some((line, out))
     }
 
     /// Where the first item of an EMPTY flow container goes: just after

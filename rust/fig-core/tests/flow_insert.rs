@@ -1,0 +1,187 @@
+//! An item inserted into a flow sequence laid out one item per line goes on
+//! a line of its own, and takes no comment of another item's: an append
+//! after a last item whose line ends in a comment goes after that comment,
+//! an insert before the first item goes on a line above it, and the first
+//! item of an empty sequence whose closer stands on a line of its own goes
+//! on a line before the closer. A sequence on one line stays on one line.
+//! Each case runs on a real language, since the separator and the comment
+//! markers are the format's.
+
+use fig_core::editor::Editor;
+use fig_core::kit::ast::PathSegment;
+use fig_core::kit::language::Language;
+
+fn editor<'l>(lang: &'l dyn Language, dialect: &str, source: &str) -> Editor<'l> {
+    let info = lang
+        .dialects()
+        .iter()
+        .find(|d| d.name == dialect)
+        .unwrap_or_else(|| panic!("no dialect {dialect}"));
+    let mut ed = Editor::new(lang, info.dialect);
+    ed.init(source.as_bytes()).unwrap();
+    ed
+}
+
+fn toml() -> (&'static dyn Language, &'static str) {
+    (&fig_toml::LANGUAGE, "toml")
+}
+
+fn jsonc() -> (&'static dyn Language, &'static str) {
+    (&fig_json::LANGUAGE, "jsonc")
+}
+
+fn json5() -> (&'static dyn Language, &'static str) {
+    (&fig_json::LANGUAGE, "json5")
+}
+
+const A: [PathSegment<'static>; 1] = [PathSegment::Key(b"a")];
+
+fn at(i: usize) -> [PathSegment<'static>; 2] {
+    [PathSegment::Key(b"a"), PathSegment::Index(i)]
+}
+
+/// Appending each of `values` to the sequence at `a` turns `source` into
+/// `want`.
+fn appends(lang: (&'static dyn Language, &str), source: &str, values: &[&str], want: &str) -> Editor<'static> {
+    let (lang, dialect) = lang;
+    let mut ed = editor(lang, dialect, source);
+    for v in values {
+        ed.append_to_seq(&A, v.as_bytes())
+            .unwrap_or_else(|e| panic!("{dialect}: append {v} to {source:?}: {e:?}"));
+    }
+    assert_eq!(want, String::from_utf8_lossy(ed.source()), "{dialect}: append {values:?} to {source:?}");
+    ed
+}
+
+/// Prepending `value` to the sequence at `a` turns `source` into `want`.
+fn prepends(lang: (&'static dyn Language, &str), source: &str, value: &str, want: &str) -> Editor<'static> {
+    let (lang, dialect) = lang;
+    let mut ed = editor(lang, dialect, source);
+    ed.insert_item(&A, 0, value.as_bytes())
+        .unwrap_or_else(|e| panic!("{dialect}: insert {value} at 0 of {source:?}: {e:?}"));
+    assert_eq!(want, String::from_utf8_lossy(ed.source()), "{dialect}: insert {value} at 0 of {source:?}");
+    ed
+}
+
+fn comment(ed: &Editor<'_>, i: usize) -> Option<String> {
+    ed.get_trailing_comment(&at(i)).unwrap().map(|c| String::from_utf8(c).unwrap())
+}
+
+#[test]
+fn an_append_goes_after_the_last_items_comment() {
+    let ed = appends(
+        toml(),
+        "a = [\n  \"w\",\n  \"x\", # about x\n]\n",
+        &["\"y\""],
+        "a = [\n  \"w\",\n  \"x\", # about x\n  \"y\",\n]\n",
+    );
+    assert_eq!(comment(&ed, 1).as_deref(), Some("about x"));
+    assert_eq!(comment(&ed, 2), None);
+
+    let ed = appends(
+        toml(),
+        "a = [\n  \"x\" # about x\n]\n",
+        &["\"y\""],
+        "a = [\n  \"x\", # about x\n  \"y\"\n]\n",
+    );
+    assert_eq!(comment(&ed, 0).as_deref(), Some("about x"));
+    assert_eq!(comment(&ed, 1), None);
+
+    let ed = appends(
+        jsonc(),
+        "{\n  \"a\": [\n    \"x\" // about x\n  ]\n}\n",
+        &["\"y\""],
+        "{\n  \"a\": [\n    \"x\", // about x\n    \"y\"\n  ]\n}\n",
+    );
+    assert_eq!(comment(&ed, 0).as_deref(), Some("about x"));
+    assert_eq!(comment(&ed, 1), None);
+
+    let ed = appends(
+        json5(),
+        "{\n  a: [\n    'x', // about x\n  ],\n}\n",
+        &["'y'"],
+        "{\n  a: [\n    'x', // about x\n    'y',\n  ],\n}\n",
+    );
+    assert_eq!(comment(&ed, 0).as_deref(), Some("about x"));
+    assert_eq!(comment(&ed, 1), None);
+
+    appends(
+        json5(),
+        "{\n  a: [\n    'x' // about x\n  ],\n}\n",
+        &["'y'"],
+        "{\n  a: [\n    'x', // about x\n    'y'\n  ],\n}\n",
+    );
+}
+
+#[test]
+fn the_appended_item_takes_a_comment_of_its_own() {
+    let mut ed = appends(
+        toml(),
+        "a = [\n  \"x\", # about x\n]\n",
+        &["\"y\""],
+        "a = [\n  \"x\", # about x\n  \"y\",\n]\n",
+    );
+    ed.set_trailing_comment(&at(1), b"about y").unwrap();
+    assert_eq!(comment(&ed, 0).as_deref(), Some("about x"));
+    assert_eq!(comment(&ed, 1).as_deref(), Some("about y"));
+}
+
+#[test]
+fn an_insert_before_the_first_item_gets_a_line_of_its_own() {
+    let ed = prepends(toml(), "a = [\n  \"x\",\n  \"z\",\n]\n", "\"y\"", "a = [\n  \"y\",\n  \"x\",\n  \"z\",\n]\n");
+    assert_eq!(comment(&ed, 0), None);
+    prepends(toml(), "a = [\n  \"x\"\n]\n", "\"y\"", "a = [\n  \"y\",\n  \"x\"\n]\n");
+    prepends(
+        jsonc(),
+        "{\n  \"a\": [\n    \"x\",\n    \"z\"\n  ]\n}\n",
+        "\"y\"",
+        "{\n  \"a\": [\n    \"y\",\n    \"x\",\n    \"z\"\n  ]\n}\n",
+    );
+    // A tab-indented list keeps its tabs.
+    prepends(jsonc(), "{\n\t\"a\": [\n\t\t1\n\t]\n}\n", "0", "{\n\t\"a\": [\n\t\t0,\n\t\t1\n\t]\n}\n");
+
+    let mut ed = prepends(toml(), "a = [\n  \"x\", # about x\n]\n", "\"y\"", "a = [\n  \"y\",\n  \"x\", # about x\n]\n");
+    ed.set_trailing_comment(&at(0), b"about y").unwrap();
+    assert_eq!(comment(&ed, 0).as_deref(), Some("about y"));
+    assert_eq!(comment(&ed, 1).as_deref(), Some("about x"));
+}
+
+#[test]
+fn the_first_item_of_an_empty_multi_line_list_gets_a_line_of_its_own() {
+    let mut ed = appends(toml(), "a = [\n]\n", &["\"y\"", "\"z\""], "a = [\n  \"y\",\n  \"z\"\n]\n");
+    ed.set_trailing_comment(&at(0), b"about y").unwrap();
+    assert_eq!(comment(&ed, 0).as_deref(), Some("about y"));
+
+    appends(
+        jsonc(),
+        "{\n  \"a\": [\n  ]\n}\n",
+        &["\"y\"", "\"z\""],
+        "{\n  \"a\": [\n    \"y\",\n    \"z\"\n  ]\n}\n",
+    );
+    prepends(toml(), "a = [\n]\n", "\"y\"", "a = [\n  \"y\"\n]\n");
+    // A comment inside the empty list stays where it was, above the item.
+    appends(toml(), "a = [ # none yet\n]\n", &["\"y\""], "a = [ # none yet\n  \"y\"\n]\n");
+}
+
+#[test]
+fn a_one_line_list_stays_on_one_line() {
+    appends(toml(), "a = []\n", &["\"y\"", "\"z\""], "a = [\"y\", \"z\"]\n");
+    prepends(toml(), "a = [\"x\"]\n", "\"y\"", "a = [\"y\", \"x\"]\n");
+    prepends(toml(), "a = [\"x\", \"z\"]\n", "\"y\"", "a = [\"y\", \"x\", \"z\"]\n");
+    appends(jsonc(), "{\"a\": []}\n", &["1"], "{\"a\": [1]}\n");
+    prepends(jsonc(), "{\"a\": [1]}\n", "0", "{\"a\": [0, 1]}\n");
+    // Items packed several to a line are not one item per line.
+    prepends(toml(), "a = [\n  \"x\", \"z\",\n]\n", "\"y\"", "a = [\n  \"y\", \"x\", \"z\",\n]\n");
+}
+
+#[test]
+fn a_crlf_file_stays_crlf() {
+    prepends(toml(), "a = [\r\n  \"x\",\r\n]\r\n", "\"y\"", "a = [\r\n  \"y\",\r\n  \"x\",\r\n]\r\n");
+    appends(toml(), "a = [\r\n]\r\n", &["\"y\""], "a = [\r\n  \"y\"\r\n]\r\n");
+    appends(
+        toml(),
+        "a = [\r\n  \"x\", # about x\r\n]\r\n",
+        &["\"y\""],
+        "a = [\r\n  \"x\", # about x\r\n  \"y\",\r\n]\r\n",
+    );
+}

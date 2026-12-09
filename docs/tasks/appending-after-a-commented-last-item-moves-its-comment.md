@@ -1,13 +1,21 @@
 ```fig
 title = Appending after a commented last item moves its comment
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = Appending to a one-item-per-line flow sequence splices the new item right after the last item's value, before that item's separator and trailing comment, so the comment ends up on the new item's line; TOML, JSONC and JSON5 all do it, YAML's block sequences do not
 ```
 
 # Appending after a commented last item moves its comment
+
+**Status.** Done, in `fix(editor): lay out a flow insert one item per line`. `insert_flow_item` asks
+`append_past_comment` first: when a trailing comment ends the last item's
+line, the new item goes on a line of its own after it, at the first item's
+column, and the old item takes the separator before its comment if it had
+none. A trailing separator stays trailing (the new item takes one). The shapes
+are in `rust/fig-core/tests/flow_insert.rs`, for TOML, JSONC and JSON5; JSONC
+here reads no trailing comma, so its case is the one without.
 
 **Where.** `insert_flow_item` in `rust/fig-core/src/editor/mod.rs`, the
 `non_empty` branch: it splices the joint and the new value at the end of the

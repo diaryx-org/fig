@@ -1,13 +1,21 @@
 ```fig
 title = An inserted flow item does not get a line of its own
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = A flow sequence laid out one item per line takes an item inserted at index 0 on the first item's line, and an empty multi-line one takes its first item right after the opener, after which every append lines up under that; the new item should have a line of its own, laid out as its siblings' are (or, for an empty list, as the brackets are)
 ```
 
 # An inserted flow item does not get a line of its own
+
+**Status.** Done, in `fix(editor): lay out a flow insert one item per line`. An insert before the first item lays it
+out on a line of its own at that item's indent when the item stands alone on
+its line (`own_line_indent`); the first item of an empty sequence whose closer
+stands on its own line goes on a line before the closer, one `indent_unit`
+past it (`first_item_line`), so a comment after the opener stays there. The
+shapes, TOML and JSONC, CRLF and tab indents, are in
+`rust/fig-core/tests/flow_insert.rs`.
 
 **Where.** `rust/fig-core/src/editor/mod.rs`:
 

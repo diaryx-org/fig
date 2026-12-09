@@ -335,11 +335,11 @@
     },
     {
       "id": "insertItem: a flow item at an index, on one line and one per line [2]",
-      "note": "0 is a prepend, which keeps the dialect's one-line spelling.",
+      "note": "0 is a prepend, which lays the item out on a line of its own, as the others are.",
       "source": "t: [\n  a,\n  b,\n]\n",
       "steps": [
         { "op": "insertItem", "args": [["t"], 1, "m"], "expect": { "ok": true, "source": "t: [\n  a,\n  m,\n  b,\n]\n" } },
-        { "op": "insertItem", "args": [["t"], 0, "z"], "expect": { "ok": true, "source": "t: [\n  z, a,\n  m,\n  b,\n]\n" } }
+        { "op": "insertItem", "args": [["t"], 0, "z"], "expect": { "ok": true, "source": "t: [\n  z,\n  a,\n  m,\n  b,\n]\n" } }
       ]
     },
     {

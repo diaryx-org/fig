@@ -25,6 +25,7 @@ contents
 > * [The lossless envelope's placeholders read as HTML on docs.rs](/docs/tasks/lossless-envelope-placeholders-read-as-html.md)
 > * [Appending after a commented last item moves its comment](/docs/tasks/appending-after-a-commented-last-item-moves-its-comment.md)
 > * [An inserted flow item does not get a line of its own](/docs/tasks/an-inserted-flow-item-does-not-get-a-line-of-its-own.md)
+> * [An entry added to a flow mapping takes the last entry's comment](/docs/tasks/an-entry-added-to-a-flow-mapping-takes-the-last-entrys-comment.md)
 ```
 
 # Tasks

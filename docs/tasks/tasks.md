@@ -27,6 +27,7 @@ contents
 > * [An inserted flow item does not get a line of its own](/docs/tasks/an-inserted-flow-item-does-not-get-a-line-of-its-own.md)
 > * [An entry added to a flow mapping takes the last entry's comment](/docs/tasks/an-entry-added-to-a-flow-mapping-takes-the-last-entrys-comment.md)
 > * [Deleting the last flow member under a commented line is refused](/docs/tasks/deleting-the-last-flow-member-under-a-commented-line-is-refused.md)
+> * [A new line in a tab-indented file is indented with spaces](/docs/tasks/a-new-line-in-a-tab-indented-file-is-indented-with-spaces.md)
 ```
 
 # Tasks

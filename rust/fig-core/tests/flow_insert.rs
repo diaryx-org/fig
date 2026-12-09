@@ -271,3 +271,35 @@ fn a_new_level_is_indented_as_the_document_indents() {
         "<plist version=\"1.0\">\n<dict>\n\t<key>a</key>\n\t<array>\n\t\t<integer>1</integer>\n\t</array>\n</dict>\n</plist>\n",
     );
 }
+
+/// Inserting `value` at `index` of the sequence at `a` turns `source` into
+/// `want`.
+fn inserts_at(lang: (&'static dyn Language, &str), index: usize, source: &str, value: &str, want: &str) {
+    let (lang, dialect) = lang;
+    let mut ed = editor(lang, dialect, source);
+    ed.insert_item(&A, index, value.as_bytes())
+        .unwrap_or_else(|e| panic!("{dialect}: insert {value} at {index} of {source:?}: {e:?}"));
+    assert_eq!(want, String::from_utf8_lossy(ed.source()), "{dialect}: insert {value} at {index} of {source:?}");
+}
+
+#[test]
+fn an_item_inserted_before_a_commented_item_goes_above_the_comment() {
+    inserts_at(
+        jsonc(),
+        1,
+        "{\n  \"a\": [\n    1,\n    // about two\n    2\n  ]\n}\n",
+        "9",
+        "{\n  \"a\": [\n    1,\n    9,\n    // about two\n    2\n  ]\n}\n",
+    );
+    inserts_at(
+        toml(),
+        1,
+        "a = [\n  1,\n  # about two\n  # and more\n  2,\n]\n",
+        "9",
+        "a = [\n  1,\n  9,\n  # about two\n  # and more\n  2,\n]\n",
+    );
+    // A blank line parts the comment from the item, so it is not the item's.
+    inserts_at(toml(), 1, "a = [\n  1,\n  # list note\n\n  2,\n]\n", "9", "a = [\n  1,\n  # list note\n\n  9,\n  2,\n]\n");
+    // With no comment, as before.
+    inserts_at(toml(), 1, "a = [\n  1,\n  2,\n]\n", "9", "a = [\n  1,\n  9,\n  2,\n]\n");
+}

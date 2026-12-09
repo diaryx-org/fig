@@ -5615,6 +5615,11 @@ impl<'l> Editor<'l> {
         let mut out = value_text.to_vec();
         let at = match before {
             Some(b) => {
+                if laid_out && !joint.declared && !joint.breaks_line() {
+                    if let Some((at, line)) = self.line_above_comments(parsed, node, b, joint.token, value_text)? {
+                        return self.splice_lines(Span::new(at, at), &line);
+                    }
+                }
                 if laid_out || joint.declared {
                     self.write_joint(&mut out, parsed, node, joint)?;
                 } else if let Some(indent) = self.own_line_indent(parsed, node, b)? {
@@ -5634,6 +5639,34 @@ impl<'l> Editor<'l> {
             },
         };
         self.splice_lines(Span::new(at, at), &out)
+    }
+
+    /// An item inserted before `item`, which stands on a line of its own
+    /// under a block of comments: those comments are `item`'s, so the new
+    /// item goes on a line of its own above them, at `item`'s indent and
+    /// followed by `token`, as a block sequence's insert does. As where
+    /// that line goes and the line; `None` when `item` does not stand alone
+    /// or has no comment above it.
+    fn line_above_comments(
+        &self,
+        parsed: &Document,
+        node: Node<'_>,
+        item: Node<'_>,
+        token: &[u8],
+        value_text: &[u8],
+    ) -> Result<Option<(usize, Vec<u8>)>> {
+        let Some(indent) = self.own_line_indent(parsed, node, item)? else { return Ok(None) };
+        let source = &self.source[..];
+        let line = line_start_before(source, parsed.span(&item).start);
+        let above = comment_block_start(source, line, self.syntax().comments);
+        if above >= line || above <= flow_open_end(source, parsed.span(&node), self.syntax().flow_map_open) {
+            return Ok(None);
+        }
+        let mut out = indent;
+        out.extend_from_slice(value_text);
+        out.extend_from_slice(token);
+        out.push(b'\n');
+        Ok(Some((above, out)))
     }
 
     /// The indent of the item `item` of the flow sequence `node` when it

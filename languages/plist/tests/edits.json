@@ -37,7 +37,7 @@
       "id": "an empty dict after its key on one line expands under the line's indent, not the dict's column",
       "source": "<dict>\n\t<key>a</key><dict/>\n</dict>\n",
       "steps": [
-        { "op": "insertValueRaw", "args": [["a"], "x", "y"], "expect": { "ok": true, "source": "<dict>\n\t<key>a</key><dict>\n\t  <key>x</key>\n\t  <string>y</string>\n\t</dict>\n</dict>\n" } }
+        { "op": "insertValueRaw", "args": [["a"], "x", "y"], "expect": { "ok": true, "source": "<dict>\n\t<key>a</key><dict>\n\t\t<key>x</key>\n\t\t<string>y</string>\n\t</dict>\n</dict>\n" } }
       ]
     },
     {

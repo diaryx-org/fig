@@ -251,3 +251,23 @@ fn the_first_entry_of_an_empty_multi_line_mapping_gets_a_line_of_its_own() {
     inserts(jsonc(), &[], "{}\n", "\"x\"", "1", "{\"x\": 1}\n");
     inserts(toml(), &A, "a = {}\n", "x", "1", "a = { x = 1 }\n");
 }
+
+#[test]
+fn a_new_level_is_indented_as_the_document_indents() {
+    appends(jsonc(), "{\n\t\"a\": [\n\t]\n}\n", &["1", "2"], "{\n\t\"a\": [\n\t\t1,\n\t\t2\n\t]\n}\n");
+    inserts(
+        jsonc(),
+        &A,
+        "{\n    \"a\": {\n    }\n}\n",
+        "\"x\"",
+        "1",
+        "{\n    \"a\": {\n        \"x\": 1\n    }\n}\n",
+    );
+    // A plist's empty array, expanded under a tab-indented key.
+    appends(
+        (&fig_plist::LANGUAGE, "plist"),
+        "<plist version=\"1.0\">\n<dict>\n\t<key>a</key>\n\t<array/>\n</dict>\n</plist>\n",
+        &["1"],
+        "<plist version=\"1.0\">\n<dict>\n\t<key>a</key>\n\t<array>\n\t\t<integer>1</integer>\n\t</array>\n</dict>\n</plist>\n",
+    );
+}

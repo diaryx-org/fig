@@ -86,7 +86,7 @@ use std::sync::Arc;
 
 use self::regions::Region;
 use self::splice::{
-    append_block_sep, at_line_start, column_of, comment_block_start, continuation_end, crlf_lines, find, find_any,
+    append_block_sep, at_line_start, comment_block_start, continuation_end, crlf_lines, find, find_any,
     find_byte, find_byte_from, find_from, first_non_space, flow_open_end, full_order, is_flow, is_whitespace,
     line_break_at, line_end_after, line_start_before, text_start, tile_blocks, trim, trim_end, trim_start, Block,
     Comments,
@@ -585,16 +585,16 @@ impl<'l> Editor<'l> {
         let source = &self.source[..];
         let first = present(parsed.ast.child(&node)?)?;
         let last = present(parsed.ast.last_child(&node)?)?;
-        let col = column_of(source, parsed.span(&first).start);
+        let indent = indent_to(source, parsed.span(&first).start);
         if joint.breaks_line() {
             out.extend_from_slice(joint.lead);
             out.extend_from_slice(joint.token);
             out.extend_from_slice(joint.trail);
-            out.resize(out.len() + col, b' ');
+            out.extend_from_slice(&indent);
         } else if self.flow_is_multi_line(parsed, node, parsed.span(&node), parsed.span(&last).end)? {
             out.extend_from_slice(joint.token);
             out.push(b'\n');
-            out.resize(out.len() + col, b' ');
+            out.extend_from_slice(&indent);
         } else {
             out.extend_from_slice(joint.lead);
             out.extend_from_slice(joint.token);
@@ -803,6 +803,33 @@ impl<'l> Editor<'l> {
         Err(err!(ImplicitSection))
     }
 
+    /// One level of indent as this document writes it, for a container
+    /// opened where nothing shows its children's indent: the leading
+    /// whitespace of the first line indented under one that is not, so a
+    /// tab-indented plist or a four-space JSON file stays so. With no such
+    /// line, or for a format whose line prefix is structural, the dialect's
+    /// `indent_unit`.
+    fn indent_step(&self) -> Vec<u8> {
+        let syn = self.syntax();
+        if syn.structural_indent {
+            return syn.indent_unit.to_vec();
+        }
+        let source = &self.source[..];
+        let mut outer = false;
+        for line in source.split(|&c| c == b'\n') {
+            let ws = first_non_space(line, 0);
+            if ws == line.len() || line[ws] == b'\r' {
+                continue;
+            }
+            if ws == 0 {
+                outer = true;
+            } else if outer {
+                return line[..ws].to_vec();
+            }
+        }
+        syn.indent_unit.to_vec()
+    }
+
     /// Rewrite the EMPTY closed container at `span` (`<dict/>`,
     /// `<array></array>`) into its multi-line form around `body`, one
     /// entry or item already rendered against the child indent.
@@ -811,7 +838,7 @@ impl<'l> Editor<'l> {
         out.extend_from_slice(delims.open);
         out.push(b'\n');
         out.extend_from_slice(base);
-        out.extend_from_slice(self.syntax().indent_unit);
+        out.extend_from_slice(&self.indent_step());
         out.extend_from_slice(body);
         out.push(b'\n');
         out.extend_from_slice(base);
@@ -2941,7 +2968,7 @@ impl<'l> Editor<'l> {
         let span = parsed.span(&node);
         let base = self.indent_at(span.start);
         let mut child = base.clone();
-        child.extend_from_slice(syn.indent_unit);
+        child.extend_from_slice(&self.indent_step());
         let place = place_of(parsed, node);
         let rendered = self.rendered_value(value_text, place)?;
         let mut body = Vec::new();
@@ -4711,7 +4738,7 @@ impl<'l> Editor<'l> {
             let span = parsed.span(&mapping);
             let base = self.indent_at(span.start);
             let mut child = base.clone();
-            child.extend_from_slice(syn.indent_unit);
+            child.extend_from_slice(&self.indent_step());
             self.write_entry(&mut out, &child, key_text, &rendered, place)?;
             return self.expand_empty_container(span, closed.map, &base, &out);
         } else if mapping.id == parsed.ast.root {
@@ -5388,16 +5415,16 @@ impl<'l> Editor<'l> {
             // for ZON the key span covers only the bare identifier after
             // its leading `.`.
             let key_node = present(parsed.ast.first_child_key(&node)?)?;
-            let col = column_of(source, first_non_space(source, line_start_before(source, parsed.span(&key_node).start)));
+            let indent = indent_to(source, first_non_space(source, line_start_before(source, parsed.span(&key_node).start)));
             let mut entry = key_text.to_vec();
             entry.extend_from_slice(sep);
             entry.extend_from_slice(value_text);
-            if let Some((at, out)) = self.append_past_comment(last_end, col, joint.token, &entry) {
+            if let Some((at, out)) = self.append_past_comment(last_end, &indent, joint.token, &entry) {
                 return self.splice_lines(at, &out);
             }
             out.extend_from_slice(joint.token);
             out.push(b'\n');
-            out.resize(out.len() + col, b' ');
+            out.extend_from_slice(&indent);
             out.extend_from_slice(key_text);
             out.extend_from_slice(sep);
             out.extend_from_slice(value_text);
@@ -5527,8 +5554,8 @@ impl<'l> Editor<'l> {
         let last_end = parsed.span(&last).end;
         if !joint.breaks_line() {
             let first = present(parsed.ast.child(&node)?)?;
-            let col = column_of(&self.source, parsed.span(&first).start);
-            if let Some((at, out)) = self.append_past_comment(last_end, col, joint.token, value_text) {
+            let indent = indent_to(&self.source, parsed.span(&first).start);
+            if let Some((at, out)) = self.append_past_comment(last_end, &indent, joint.token, value_text) {
                 return self.splice_lines(at, &out);
             }
         }
@@ -5540,13 +5567,13 @@ impl<'l> Editor<'l> {
 
     /// An append after the last member of a flow container, ending at
     /// `last_end`, whose line ends in a trailing comment: that comment is
-    /// the member's, so `text` goes on a line of its own after it, at
-    /// column `col`. The old member takes `token` before its comment when
+    /// the member's, so `text` goes on a line of its own after it, after
+    /// `indent`. The old member takes `token` before its comment when
     /// it has none (`"x" # c` → `"x", # c`); when it has one, the new
     /// member takes one too, so a trailing separator stays trailing. As
     /// the span to replace and what replaces it, or `None` when no comment
     /// ends the line.
-    fn append_past_comment(&self, last_end: usize, col: usize, token: &[u8], text: &[u8]) -> Option<(Span, Vec<u8>)> {
+    fn append_past_comment(&self, last_end: usize, indent: &[u8], token: &[u8], text: &[u8]) -> Option<(Span, Vec<u8>)> {
         let comment = self.line_end_comment(last_end, token)?;
         let source = &self.source[..];
         let separated = !token.is_empty() && trim(&source[last_end..comment.start], b" \t") == token;
@@ -5556,7 +5583,7 @@ impl<'l> Editor<'l> {
         }
         out.extend_from_slice(&source[last_end..comment.end]);
         out.push(b'\n');
-        out.resize(out.len() + col, b' ');
+        out.extend_from_slice(indent);
         out.extend_from_slice(text);
         if separated {
             out.extend_from_slice(token);
@@ -5630,7 +5657,7 @@ impl<'l> Editor<'l> {
     /// The first item of the EMPTY flow container `node`/`span` (a
     /// sequence's item, or a mapping's entry) when its closer stands on a
     /// line of its own: a line before the closer's,
-    /// indented one `indent_unit` past it, as where it goes and what goes
+    /// indented one `indent_step` past it, as where it goes and what goes
     /// there. `None` for a sequence on one line or an open one.
     fn first_item_line(&self, parsed: &Document, node: Node<'_>, span: Span, value_text: &[u8]) -> Option<(usize, Vec<u8>)> {
         if self.is_open(parsed, node) {
@@ -5644,7 +5671,7 @@ impl<'l> Editor<'l> {
             return None;
         }
         let mut out = source[line..close].to_vec();
-        out.extend_from_slice(syn.indent_unit);
+        out.extend_from_slice(&self.indent_step());
         out.extend_from_slice(value_text);
         out.push(b'\n');
         Some((line, out))
@@ -5875,6 +5902,16 @@ impl<'l> Editor<'l> {
 //
 // The shared ones live in `editor/splice.rs`; what remains here is used by
 // the engine alone.
+
+/// The indent that puts a new line's first byte under `at`: the bytes
+/// before it on its line, a tab kept a tab, and anything else (an
+/// opener, a key) a space.
+fn indent_to(source: &[u8], at: usize) -> Vec<u8> {
+    source[line_start_before(source, at)..at]
+        .iter()
+        .map(|&c| if c == b'\t' { b'\t' } else { b' ' })
+        .collect()
+}
 
 /// Start of a mapping entry's full block: its owned leading comment block
 /// (`comment_block_start`) at the start of the key's line.

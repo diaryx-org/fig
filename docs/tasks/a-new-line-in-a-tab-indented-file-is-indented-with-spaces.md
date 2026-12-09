@@ -1,13 +1,17 @@
 ```fig
 title = A new line in a tab-indented file is indented with spaces
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = A flow item or entry added on a line of its own is indented by its sibling's column in spaces, and a container opened where nothing shows its children's indent (an empty plist array, an empty flow list) takes the dialect's two-space indent_unit, so tab-indented and four-space files get lines indented unlike the rest of them
 ```
 
 # A new line in a tab-indented file is indented with spaces
+
+**Status.** Done, in `fix(editor): indent a new line as the document does`.
+`indent_to` copies a sibling's indent bytes and `indent_step` reads one level
+from the document. The shapes are in `rust/fig-core/tests/flow_insert.rs`.
 
 **Where.** `rust/fig-core/src/editor/mod.rs`: `write_joint` and the
 multi-line branch of `insert_flow_map_entry` indent the new line with

@@ -1,13 +1,18 @@
 ```fig
 title = Deleting the only child of a one-line plist container is refused
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = A plist dict or array written on one line loses its tags with its only child, since a block delete takes the child's whole line, so the edit is refused as unparseable; the same container over several lines is emptied as it should be
 ```
 
 # Deleting the only child of a one-line plist container is refused
+
+**Status.** Done, in `fix(editor): empty a one-line plist container instead of
+deleting its line`. `inside_closed_line` takes only the child's span when the
+container's tags share its line; four cases join
+`languages/plist/tests/edits.json`.
 
 **Where.** `splice_out_entry` and `splice_out_item` in
 `rust/fig-core/src/editor/mod.rs`. A block entry or item with no sibling on its

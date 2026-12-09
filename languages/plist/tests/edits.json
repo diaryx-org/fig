@@ -105,6 +105,35 @@
       "steps": [
         { "op": "prependValueRaw", "args": [[], "zero"], "expect": { "ok": true, "source": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<array>\n  <string>zero</string>\n  <string>one</string>\n</array>\n</plist>\n" } }
       ]
+    },
+    {
+      "id": "the only child of a container written on one line goes, and the container stays [1]",
+      "note": "Its line holds the container's own tags, so only the child goes.",
+      "source": "<dict><key>a</key><string>x</string></dict>",
+      "steps": [
+        { "op": "deleteKey", "args": [["a"]], "expect": { "ok": true, "source": "<dict></dict>" } }
+      ]
+    },
+    {
+      "id": "the only child of a container written on one line goes, and the container stays [2]",
+      "source": "<plist version=\"1.0\">\n<dict>\n\t<key>d</key>\n\t<dict><key>a</key><string>x</string></dict>\n</dict>\n</plist>\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["d", "a"]], "expect": { "ok": true, "source": "<plist version=\"1.0\">\n<dict>\n\t<key>d</key>\n\t<dict></dict>\n</dict>\n</plist>\n" } }
+      ]
+    },
+    {
+      "id": "the only child of a container written on one line goes, and the container stays [3]",
+      "source": "<array><string>x</string></array>",
+      "steps": [
+        { "op": "deleteItem", "args": [[], 0], "expect": { "ok": true, "source": "<array></array>" } }
+      ]
+    },
+    {
+      "id": "the only child of a container written on one line goes, and the container stays [4]",
+      "source": "<array><string>x</string> <string>y</string></array>",
+      "steps": [
+        { "op": "deleteItem", "args": [[], 1], "expect": { "ok": true, "source": "<array><string>x</string></array>" } }
+      ]
     }
   ]
 }

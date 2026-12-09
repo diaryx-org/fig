@@ -2813,7 +2813,31 @@ impl<'l> Editor<'l> {
         }
         let del_start = comment_block_start(source, line_start, syn.comments);
         let del_end = line_end_after(source, span.end.saturating_sub(1));
+        if let Some(inner) = self.inside_closed_line(&parsed, parent, span, del_end) {
+            return self.replace_at_span(inner, b"");
+        }
         self.replace_at_span(Span::new(del_start, del_end), b"")
+    }
+
+    /// A child at `span` of a container that closes itself (plist's
+    /// `<dict>`, `<array>`) whose opener or closer stands on the child's
+    /// line (`<dict><key>a</key><string>x</string></dict>`): its line is
+    /// not its own to take, so only its span goes, with the spaces before
+    /// it. `None` when the child's lines are its own (`line_end` is where
+    /// its last one ends), or for any other format.
+    fn inside_closed_line(&self, parsed: &Document, parent: Node<'_>, span: Span, line_end: usize) -> Option<Span> {
+        self.syntax().closed_containers?;
+        let source = &self.source[..];
+        let outer = parsed.span(&parent);
+        let shares = outer.start >= line_start_before(source, span.start) || outer.end <= line_end;
+        if !shares || outer.start >= span.start {
+            return None;
+        }
+        let mut s = span.start;
+        while s > outer.start && (source[s - 1] == b' ' || source[s - 1] == b'\t') {
+            s -= 1;
+        }
+        Some(Span::new(s, span.end))
     }
 
     /// The span of a flow pair whose one entry is `entry`: a mapping
@@ -3171,6 +3195,10 @@ impl<'l> Editor<'l> {
                 line_end_after(source, item_span.end.saturating_sub(1)),
             )
         };
+        let item_start = marker_start(&parsed, item);
+        if let Some(inner) = self.inside_closed_line(&parsed, node, Span::new(item_start, item_span.end), del_end) {
+            return self.replace_at_span(inner, b"");
+        }
         let next = parsed.ast.next(&item);
         if is_first && next.is_none() {
             if self.emptied_section_seq(&parsed, node)? {

@@ -265,3 +265,37 @@ fn a_separator_at_the_start_of_the_next_line_goes_with_the_first_member() {
         "{\n  \"b\": 2\n}\n",
     );
 }
+
+#[test]
+fn the_last_member_takes_the_separator_before_the_comment_above_it() {
+    jsonc(
+        "b",
+        "{\n  \"a\": 1, // about a\n  \"b\": 2 // about b\n}\n",
+        "{\n  \"a\": 1 // about a\n}\n",
+    );
+    jsonc("b", "{\n  \"a\": 1, // about a\n  \"b\": 2\n}\n", "{\n  \"a\": 1 // about a\n}\n");
+    jsonc(
+        "b",
+        "{\r\n  \"a\": 1, // about a\r\n  \"b\": 2\r\n}\r\n",
+        "{\r\n  \"a\": 1 // about a\r\n}\r\n",
+    );
+    // A separator inside the comment is not the one.
+    jsonc("b", "{\n  \"a\": 1, // x, y\n  \"b\": 2\n}\n", "{\n  \"a\": 1 // x, y\n}\n");
+    jsonc_item(1, "{\n  \"s\": [\n    1, // one\n    2\n  ]\n}\n", "{\n  \"s\": [\n    1 // one\n  ]\n}\n");
+    deletes(
+        &fig_json::LANGUAGE,
+        "json5",
+        "b",
+        "{\n  a: 1, // about a\n  b: 2\n}\n",
+        "{\n  a: 1 // about a\n}\n",
+    );
+    deletes(&fig_yaml::LANGUAGE, "yaml", "b", "{\n  a: 1, # about a\n  b: 2\n}\n", "{\n  a: 1 # about a\n}\n");
+    // A trailing separator stays trailing.
+    deletes(
+        &fig_json::LANGUAGE,
+        "json5",
+        "b",
+        "{\n  a: 1, // about a\n  b: 2,\n}\n",
+        "{\n  a: 1, // about a\n}\n",
+    );
+}

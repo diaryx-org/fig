@@ -1,13 +1,18 @@
 ```fig
 title = Deleting the last flow member under a commented line is refused
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = Deleting the last member of a one-per-line flow container whose previous line ends in a trailing comment keeps that line's separator, so JSONC, which reads no trailing comma, refuses the edit, and JSON5, YAML and ZON gain a trailing separator the file did not have
 ```
 
 # Deleting the last flow member under a commented line is refused
+
+**Status.** Done, in `fix(editor): take the separator before a comment when
+deleting the last flow member`. `sep_before_line_comment` finds the
+separator before the previous line's comment when the backward scan stops
+there. The shapes are in `rust/fig-core/tests/flow_delete.rs`.
 
 **Where.** `remove_flow_item` in `rust/fig-core/src/editor/mod.rs`, the branch
 for a member that is not first. It scans back from the member over whitespace

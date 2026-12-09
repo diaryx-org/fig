@@ -5801,20 +5801,50 @@ impl<'l> Editor<'l> {
             while s > limit.start && is_flow_item_ws(source[s - 1]) {
                 s -= 1;
             }
-            if !sep.is_empty() && source[limit.start..s].ends_with(sep) {
-                s -= sep.len();
-                while s > limit.start && is_flow_item_ws(source[s - 1]) {
-                    s -= 1;
-                }
-            }
             let mut e = item_span.end;
             if Self::begins_its_line(source, item_span, limit) {
                 if let Some(end) = self.comments_to_line_end(source, e) {
                     e = end.min(source.len());
                 }
             }
+            if !sep.is_empty() && source[limit.start..s].ends_with(sep) {
+                s -= sep.len();
+                while s > limit.start && is_flow_item_ws(source[s - 1]) {
+                    s -= 1;
+                }
+            } else if let Some(q) = self.sep_before_line_comment(source, s, sep, limit) {
+                // The previous line ends `a, // c`: its separator goes, and
+                // its comment stays (`a // c`), since a format with no
+                // trailing separator cannot keep it.
+                let kept = source[q + sep.len()..s].to_vec();
+                return self.replace_at_span(Span::new(q, e), &kept);
+            }
             self.replace_at_span(Span::new(s, e), b"")
         }
+    }
+
+    /// Where the separator `sep` before a trailing comment that ends just
+    /// before `line_end` stands, on that line and inside `limit`
+    /// (`a, // c`); `None` when the line does not end so. The rightmost
+    /// candidate is tried first, so a separator inside the comment is not
+    /// taken for it.
+    fn sep_before_line_comment(&self, source: &[u8], line_end: usize, sep: &[u8], limit: Span) -> Option<usize> {
+        if sep.is_empty() || line_end == 0 {
+            return None;
+        }
+        let line = line_start_before(source, line_end - 1).max(limit.start);
+        let mut q = line_end;
+        while q > line {
+            q -= 1;
+            if source[q..].starts_with(sep) {
+                if let Some(c) = self.line_end_comment(q, sep) {
+                    if c.end == line_end {
+                        return Some(q);
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// Replace a span of bytes with a new span of bytes. Not aware of the

@@ -5389,6 +5389,12 @@ impl<'l> Editor<'l> {
             // its leading `.`.
             let key_node = present(parsed.ast.first_child_key(&node)?)?;
             let col = column_of(source, first_non_space(source, line_start_before(source, parsed.span(&key_node).start)));
+            let mut entry = key_text.to_vec();
+            entry.extend_from_slice(sep);
+            entry.extend_from_slice(value_text);
+            if let Some((at, out)) = self.append_past_comment(last_end, col, joint.token, &entry) {
+                return self.splice_lines(at, &out);
+            }
             out.extend_from_slice(joint.token);
             out.push(b'\n');
             out.resize(out.len() + col, b' ');
@@ -5464,9 +5470,17 @@ impl<'l> Editor<'l> {
     }
 
     /// Insert the first entry into an EMPTY flow mapping (`{}` / ZON's
-    /// `.{}`): a tight `{key: value}` splice, padded by `flow_map_pad`.
+    /// `.{}`): a tight `{key: value}` splice, padded by `flow_map_pad`,
+    /// or, when the closer stands on a line of its own, a line before it
+    /// (`first_item_line`).
     fn insert_flow_entry(&mut self, parsed: &Document, node: Node<'_>, span: Span, key_text: &[u8], value_text: &[u8]) -> Result<()> {
         self.require_flow_value(value_text)?;
+        let mut entry = key_text.to_vec();
+        entry.extend_from_slice(self.new_flow_kv_sep()?);
+        entry.extend_from_slice(value_text);
+        if let Some((at, line)) = self.first_item_line(parsed, node, span, &entry) {
+            return self.splice_lines(Span::new(at, at), &line);
+        }
         let syn = self.syntax();
         let mut out = Vec::new();
         // An open root has no braces for the pad to stand inside.
@@ -5511,8 +5525,12 @@ impl<'l> Editor<'l> {
         }
         let last = present(parsed.ast.last_child(&node)?)?;
         let last_end = parsed.span(&last).end;
-        if let Some((at, out)) = self.append_past_comment(parsed, node, last_end, joint, value_text)? {
-            return self.splice_lines(at, &out);
+        if !joint.breaks_line() {
+            let first = present(parsed.ast.child(&node)?)?;
+            let col = column_of(&self.source, parsed.span(&first).start);
+            if let Some((at, out)) = self.append_past_comment(last_end, col, joint.token, value_text) {
+                return self.splice_lines(at, &out);
+            }
         }
         let mut out = Vec::new();
         self.write_joint(&mut out, parsed, node, joint)?;
@@ -5520,42 +5538,30 @@ impl<'l> Editor<'l> {
         self.splice_lines(Span::new(last_end, last_end), &out)
     }
 
-    /// An append after a last item, ending at `last_end`, whose line ends
-    /// in a trailing comment: that comment is the item's, so the new item
-    /// goes on a line of its own after it, at the first item's column. The
-    /// old item takes the joint's token before its comment when it has
-    /// none (`"x" # c` → `"x", # c`); when it has one, the new item takes
-    /// one too, so a trailing separator stays trailing. As the span to
-    /// replace and what replaces it, or `None` when no comment ends the
-    /// line or the separator breaks lines itself.
-    fn append_past_comment(
-        &self,
-        parsed: &Document,
-        node: Node<'_>,
-        last_end: usize,
-        joint: Joint<'_>,
-        value_text: &[u8],
-    ) -> Result<Option<(Span, Vec<u8>)>> {
-        if joint.breaks_line() {
-            return Ok(None);
-        }
-        let Some(comment) = self.line_end_comment(last_end, joint.token) else { return Ok(None) };
+    /// An append after the last member of a flow container, ending at
+    /// `last_end`, whose line ends in a trailing comment: that comment is
+    /// the member's, so `text` goes on a line of its own after it, at
+    /// column `col`. The old member takes `token` before its comment when
+    /// it has none (`"x" # c` → `"x", # c`); when it has one, the new
+    /// member takes one too, so a trailing separator stays trailing. As
+    /// the span to replace and what replaces it, or `None` when no comment
+    /// ends the line.
+    fn append_past_comment(&self, last_end: usize, col: usize, token: &[u8], text: &[u8]) -> Option<(Span, Vec<u8>)> {
+        let comment = self.line_end_comment(last_end, token)?;
         let source = &self.source[..];
-        let first = present(parsed.ast.child(&node)?)?;
-        let col = column_of(source, parsed.span(&first).start);
-        let separated = !joint.token.is_empty() && trim(&source[last_end..comment.start], b" \t") == joint.token;
+        let separated = !token.is_empty() && trim(&source[last_end..comment.start], b" \t") == token;
         let mut out = Vec::new();
         if !separated {
-            out.extend_from_slice(joint.token);
+            out.extend_from_slice(token);
         }
         out.extend_from_slice(&source[last_end..comment.end]);
         out.push(b'\n');
         out.resize(out.len() + col, b' ');
-        out.extend_from_slice(value_text);
+        out.extend_from_slice(text);
         if separated {
-            out.extend_from_slice(joint.token);
+            out.extend_from_slice(token);
         }
-        Ok(Some((Span::new(last_end, comment.end), out)))
+        Some((Span::new(last_end, comment.end), out))
     }
 
     /// Insert `value_text` into the flow sequence `node`/`span` as the
@@ -5621,8 +5627,9 @@ impl<'l> Editor<'l> {
         Ok(alone.then(|| source[line..item_span.start].to_vec()))
     }
 
-    /// The first item of the EMPTY flow sequence `node`/`span` when its
-    /// closer stands on a line of its own: a line before the closer's,
+    /// The first item of the EMPTY flow container `node`/`span` (a
+    /// sequence's item, or a mapping's entry) when its closer stands on a
+    /// line of its own: a line before the closer's,
     /// indented one `indent_unit` past it, as where it goes and what goes
     /// there. `None` for a sequence on one line or an open one.
     fn first_item_line(&self, parsed: &Document, node: Node<'_>, span: Span, value_text: &[u8]) -> Option<(usize, Vec<u8>)> {

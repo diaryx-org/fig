@@ -185,3 +185,69 @@ fn a_crlf_file_stays_crlf() {
         "a = [\r\n  \"x\", # about x\r\n  \"y\",\r\n]\r\n",
     );
 }
+
+/// Inserting the key `key` with `value` into the mapping at `path` turns
+/// `source` into `want`.
+fn inserts(
+    lang: (&'static dyn Language, &str),
+    path: &[PathSegment<'_>],
+    source: &str,
+    key: &str,
+    value: &str,
+    want: &str,
+) -> Editor<'static> {
+    let (lang, dialect) = lang;
+    let mut ed = editor(lang, dialect, source);
+    ed.insert_key(path, key.as_bytes(), value.as_bytes())
+        .unwrap_or_else(|e| panic!("{dialect}: insert {key} into {source:?}: {e:?}"));
+    assert_eq!(want, String::from_utf8_lossy(ed.source()), "{dialect}: insert {key} into {source:?}");
+    ed
+}
+
+fn yaml() -> (&'static dyn Language, &'static str) {
+    (&fig_yaml::LANGUAGE, "yaml")
+}
+
+fn zon() -> (&'static dyn Language, &'static str) {
+    (&fig_zon::LANGUAGE, "zon")
+}
+
+fn key_comment(ed: &Editor<'_>, path: &[PathSegment<'_>]) -> Option<String> {
+    ed.get_trailing_comment(path).unwrap().map(|c| String::from_utf8(c).unwrap())
+}
+
+#[test]
+fn an_entry_goes_after_the_last_entrys_comment() {
+    let ed = inserts(jsonc(), &[], "{\n  \"a\": 1 // about a\n}\n", "\"c\"", "3", "{\n  \"a\": 1, // about a\n  \"c\": 3\n}\n");
+    assert_eq!(key_comment(&ed, &[PathSegment::Key(b"a")]).as_deref(), Some("about a"));
+    assert_eq!(key_comment(&ed, &[PathSegment::Key(b"c")]), None);
+    inserts(
+        jsonc(),
+        &[],
+        "{\n  \"a\": 1, // about a\n  \"b\": 2 // about b\n}\n",
+        "\"c\"",
+        "3",
+        "{\n  \"a\": 1, // about a\n  \"b\": 2, // about b\n  \"c\": 3\n}\n",
+    );
+    inserts(json5(), &[], "{\n  a: 1, // about a\n}\n", "b", "2", "{\n  a: 1, // about a\n  b: 2,\n}\n");
+    inserts(yaml(), &A, "a: {\n  x: 1, # about x\n}\n", "y", "2", "a: {\n  x: 1, # about x\n  y: 2,\n}\n");
+    inserts(
+        zon(),
+        &[],
+        ".{\n    .a = 1, // about a\n}\n",
+        ".b",
+        "2",
+        ".{\n    .a = 1, // about a\n    .b = 2,\n}\n",
+    );
+}
+
+#[test]
+fn the_first_entry_of_an_empty_multi_line_mapping_gets_a_line_of_its_own() {
+    inserts(jsonc(), &[], "{\n}\n", "\"x\"", "1", "{\n  \"x\": 1\n}\n");
+    let mut ed = inserts(jsonc(), &A, "{\n  \"a\": {\n  }\n}\n", "\"x\"", "1", "{\n  \"a\": {\n    \"x\": 1\n  }\n}\n");
+    ed.insert_key(&A, b"\"y\"", b"2").unwrap();
+    assert_eq!("{\n  \"a\": {\n    \"x\": 1,\n    \"y\": 2\n  }\n}\n", String::from_utf8_lossy(ed.source()));
+    // One line stays one line.
+    inserts(jsonc(), &[], "{}\n", "\"x\"", "1", "{\"x\": 1}\n");
+    inserts(toml(), &A, "a = {}\n", "x", "1", "a = { x = 1 }\n");
+}

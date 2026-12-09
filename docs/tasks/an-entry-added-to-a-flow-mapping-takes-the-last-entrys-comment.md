@@ -1,13 +1,20 @@
 ```fig
 title = An entry added to a flow mapping takes the last entry's comment
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = The flow-mapping twin of the two flow-sequence insert tasks: an entry added to a one-entry-per-line flow mapping is spliced before the last entry's trailing comment, which moves to the new entry, and the first entry of an empty mapping laid out over two lines goes right after its opener
 ```
 
 # An entry added to a flow mapping takes the last entry's comment
+
+**Status.** Done, in `fix(editor): keep a flow mapping entry's comment
+when another is added`. `append_past_comment` now takes a column, a token and
+the text to write, so `insert_flow_map_entry`'s multi-line branch asks it as
+the sequence append does; `insert_flow_entry` asks `first_item_line`. The
+shapes, in JSONC, JSON5, YAML and ZON, are in
+`rust/fig-core/tests/flow_insert.rs`.
 
 **Where.** `rust/fig-core/src/editor/mod.rs`: `insert_flow_map_entry`, whose
 multi-line branch splices the joint and the new entry at the end of the last

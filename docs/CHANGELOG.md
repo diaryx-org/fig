@@ -134,6 +134,110 @@ _No commits since the last tag._
 
 <!-- git-cliff:end -->
 
+## v7.0.1 — 2026-12-09
+
+### Fixed
+
+- **xtask** — sync-figl and check-figl run the fig their build wrote ([`3f140f3`](https://github.com/diaryx-org/fig/commit/3f140f3f7d3b7332bcf6c3e9237da983a54b29b6))
+- **canonical** — keep a block comment after a multi-line root's close at its bottom ([`a6e50c3`](https://github.com/diaryx-org/fig/commit/a6e50c3e1da0f3329681590cccc14e39991c1eb7))
+- **xtask** — npm-test wasi skips with a note without the wasm32-wasip1 target ([`0db855e`](https://github.com/diaryx-org/fig/commit/0db855e2c539aa9cde76063f9701c9450be5ad9a))
+- **editor** — a flow member on its own line goes with its comments ([`1a56b7b`](https://github.com/diaryx-org/fig/commit/1a56b7bbac4f25430e808062ed1ea07d1b4ae386))
+- **editor** — a line written into a CRLF file ends in CRLF ([`bc9ad59`](https://github.com/diaryx-org/fig/commit/bc9ad5909a87e9495baaed2f745a15a9d0ee3e86))
+- **canonical** — keep a block comment after a one-line container's close at its bottom ([`dc692b6`](https://github.com/diaryx-org/fig/commit/dc692b6e3e5d21ecdace5c412f8f13343e5b1f06))
+- **editor** — a flow insert copies only a separator a member wrote ([`6c32d0d`](https://github.com/diaryx-org/fig/commit/6c32d0dde25e4a2563c44f0c88bf66f71fad86db))
+- **canonical** — keep a comment in an empty key beside its opener ([`dea9319`](https://github.com/diaryx-org/fig/commit/dea9319248a663da52af4a039f5be230f81ac639))
+- **editor** — lay out a flow insert one item per line ([`34c973e`](https://github.com/diaryx-org/fig/commit/34c973e518e0f75b16c72ec7bd1ef83614c3ccb4))
+- **editor** — keep a flow mapping entry's comment when another is added ([`65ccc53`](https://github.com/diaryx-org/fig/commit/65ccc533daf7ed1b64b1743c898f7cbeb1b001f5))
+- **editor** — take the separator before a comment when deleting the last flow member ([`96f99bf`](https://github.com/diaryx-org/fig/commit/96f99bf94e98319a8a82e7a5c48db1edbc58f2ec))
+- **editor** — indent a new line as the document does ([`5ca3a9a`](https://github.com/diaryx-org/fig/commit/5ca3a9acf8f8826c902ce9586609083225e7c1ff))
+- **editor** — insert a flow item above the comment block of the item it precedes ([`bef1354`](https://github.com/diaryx-org/fig/commit/bef13546e111411e3121a9ef785f14b2d4ee998a))
+- **editor** — empty a one-line plist container instead of deleting its line ([`609353a`](https://github.com/diaryx-org/fig/commit/609353af09058544bc57c7ff109c1bd5aa4957d6))
+- **editor** — leave an emptied figl mapping `key = {}` ([`cde0bf8`](https://github.com/diaryx-org/fig/commit/cde0bf8239ebebc99c5f37d257053a80ae474844))
+- **figl** — delete a dotted key of a flow object as its entry ([`dd4251b`](https://github.com/diaryx-org/fig/commit/dd4251b98b1c02f7fed19264673de0a62de62e07))
+- **editor** — refuse emptying a list item's mapping by name ([`89dd0b2`](https://github.com/diaryx-org/fig/commit/89dd0b28d859d1066e1a56f6861787f7d1788a13))
+
+### Behavioural changes
+
+- a block comment after a multi-line root container's closing bracket in canonical text is read into the root's dangling comments, not its trailing comment, and prints inside the closing bracket.
+
+- deleting a flow member or item that stands on its own line now removes that whole line, with the comments on it, whichever member it is. The first, only or last member used to leave its comment behind, or refuse with a comment before the separator, and the next member's indent or the closing bracket's changed. An item of a comma sequence now also takes the comment block above it, as a mapping's entry already did.
+
+- text the editor writes into a file whose neighbouring line ends in CRLF now ends in CRLF rather than LF, and deleting from a multi-line flow list in a CRLF file no longer leaves a whitespace-only line.
+
+- a block comment after the closing bracket of a one-line container in canonical text is read into the container's dangling comments, not its trailing comment, and prints inside the closing bracket, when the container has a child or a dangling comment or is an empty root followed by further comments. `fig fmt` on a `.fig` file moves such a comment to the bottom of the container.
+
+- inserting into a flow mapping whose first member has only space between its key and value, in a language that sets flow_kv_sep_from_siblings, now writes a valid entry. It used to be refused with NotFound or UnsupportedOperation. fig-css's `.a { &:hover { b: c } }` takes `x` as `.a { &:hover { b: c }; x: y }`.
+
+- a line comment after the opening bracket of an empty container used as a mapping key in canonical text now prints beside that bracket, with the key written over two lines, in both the compiled format and `@diaryx/fig`'s canonical language. It used to be dropped without a word. `fig fmt` on a `.fig` file keeps such a comment.
+
+- appending to a flow sequence whose last item's line ends
+  in a trailing comment now puts the new item on a line of its own after that
+  comment, and the comment stays with the old item. It used to follow the new
+  item.
+
+- inserting at index 0 of a flow sequence whose first item
+  stands on a line of its own now puts the new item on a line of its own at
+  that indent. It used to share the first item's line (`"y", "x"`).
+
+- the first item added to an empty flow sequence whose
+  closing bracket is on a line of its own now goes on a line of its own,
+  indented one level past the bracket. It used to go right after `[`.
+
+- adding an entry to a flow mapping whose last entry's line
+  ends in a trailing comment now puts the new entry on a line of its own after
+  that comment, and the comment stays with the old entry. It used to follow
+  the new entry.
+
+- the first entry added to an empty flow mapping whose
+  closing brace is on a line of its own now goes on a line of its own,
+  indented one level past the brace. It used to go right after `{`.
+
+- deleting the last member of a flow mapping or sequence
+  whose previous member's line ends in a trailing comment, with no separator
+  after the deleted member, now removes the separator before that comment. In
+  JSONC it used to be refused as unparseable; in JSON5, YAML and ZON it left
+  a trailing separator.
+
+- an item or entry the editor writes on a line of its own
+  in a flow container now copies its sibling's indent, tabs included. It used
+  to be indented with spaces to the sibling's byte column.
+
+- the first child of an empty plist `<array/>` or `<dict/>`,
+  and of an empty flow container laid out over lines, is now indented by one
+  level as the document indents (a tab, four spaces), not by two spaces.
+
+- inserting an item at an index of a flow sequence, before
+  an item that has comment lines directly above it, now puts the new item
+  above those comments. It used to go between them and the item.
+
+- deleting the only key or item of a plist `<dict>` or
+  `<array>` written on one line (or on its key's line) now leaves the empty
+  container. It used to be refused as unparseable.
+
+- deleting the only entry of a figl mapping that has a
+  header line of its own, or the only container under an ancestor header,
+  now leaves `key = {}` with the key's comments. It used to be refused as
+  unparseable.
+
+- deleting a dotted key inside a figl flow object
+  (`p = {a.b=1 a.d=3}`, `p.a.d`) now removes that entry, and the table with
+  its last entry. It used to be refused as unparseable.
+
+- `renameContainer` on a table a figl flow object's dotted
+  keys make (`t = {a.b = 1, a.c = 2}`, `t.a`) now renames every key that
+  names it. It used to be refused with `NotASection`.
+
+- figl's parse of a flow object with dotted keys now
+  records the tables they make as sections, with a region for the line and
+  an entry mention per key, in the compiled format and `@diaryx/fig`'s figl
+  language. A node table (`fig lang table`) shows them.
+
+- deleting the only entry of a figl list item's mapping,
+  or the item's only container, now fails with `NoEmptyItemMapping`
+  (`UnsupportedOperation`) where it failed as a parse error. The file is
+  unchanged either way.
+
+
 ## v7.0.0 — 2026-10-15
 
 ### Breaking

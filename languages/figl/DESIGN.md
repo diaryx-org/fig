@@ -1421,7 +1421,9 @@ splice (span-based, not region-aware). A delete that leaves an *ancestor*
 header childless leaves it `key = {}`, as one that empties a list leaves
 `key = []`; the cascade delete is deliberately not implied. A mapping made
 only by a dotted key (`a` in `a.b = 1`) has no header line, and goes with
-its last entry.
+its last entry. A list item's mapping has no one spelling in the item's
+place (`> * {}`, `ys[1] = {}`, and none for an append header), so a delete
+that would empty one is refused with `NoEmptyItemMapping`; delete the item.
 
 ## Resolved (this round)
 

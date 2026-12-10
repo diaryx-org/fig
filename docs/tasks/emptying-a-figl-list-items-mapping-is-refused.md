@@ -1,13 +1,19 @@
 ```fig
 title = Emptying a figl list item's mapping is refused
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = Deleting the only entry of a mapping that is a figl list item leaves its header bare, which figl reads as FigEmptyContainer, so the edit is refused; a keyed mapping is now left `key = {}`, but an item's empty spelling depends on how the item is written, and an append header (`r[]`, `+`) has none
 ```
 
 # Emptying a figl list item's mapping is refused
+
+**Status.** Done, in `fix(editor): refuse emptying a list item's mapping by
+name`. The decision is to refuse: such a delete fails with `NoEmptyItemMapping`
+(`UnsupportedOperation`) rather than as a parse error, and the CLI says to
+delete the item instead. `languages/figl/DESIGN.md` and the edit fixtures say
+so.
 
 **Where.** `splice_out_entry` in `rust/fig-core/src/editor/mod.rs`. The keyed
 case, [Deleting the only entry of a figl block mapping is

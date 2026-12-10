@@ -1254,6 +1254,36 @@
       "steps": [
         { "op": "insertValue", "args": [[], "a", 3], "expect": { "ok": false, "status": "InvalidArgument" } }
       ]
+    },
+    {
+      "id": "deleting the only entry of a list item's mapping is refused by name [1]",
+      "note": "NoEmptyItemMapping. A `*` item, an indexed item and one an append header opens each read their mapping from the lines under them; emptied, the item has no spelling in its place, so the delete is refused rather than left to the reparse. Deleting the item itself is the way.",
+      "source": "servers\n> *\n>> host = a.com\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["servers", 0, "host"]], "expect": { "ok": false, "status": "UnsupportedOperation" } }
+      ]
+    },
+    {
+      "id": "deleting the only entry of a list item's mapping is refused by name [2]",
+      "source": "ys[0]\n> k = 1\nys[1]\n> k = 2\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["ys", 1, "k"]], "expect": { "ok": false, "status": "UnsupportedOperation" } }
+      ]
+    },
+    {
+      "id": "deleting the only entry of a list item's mapping is refused by name [3]",
+      "source": "r[]\n> f = 1\n+\n> f = 2\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["r", 1, "f"]], "expect": { "ok": false, "status": "UnsupportedOperation" } }
+      ]
+    },
+    {
+      "id": "deleting the only entry of a list item's mapping is refused by name [4]",
+      "note": "`deleteContainer` on the item's only container is refused the same way.",
+      "source": "c[]\n> p\n>> x = 1\n",
+      "steps": [
+        { "op": "deleteContainer", "args": [["c", 0, "p"]], "expect": { "ok": false, "status": "UnsupportedOperation" } }
+      ]
     }
   ]
 }

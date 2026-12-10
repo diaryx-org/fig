@@ -2452,6 +2452,36 @@ impl<'l> Editor<'l> {
     /// and nothing else changed, or `DeleteChangedOtherValues` and the
     /// source as it was.
     pub fn delete_key(&mut self, path: &[PathSegment<'_>]) -> Result<()> {
+        let empties_item = self.empties_an_item_mapping(path);
+        self.delete_key_spelled(path).map_err(|e| self.named_item_refusal(e, empties_item))
+    }
+
+    /// Whether the entry at `path` is the only one of a mapping that is a
+    /// list item: deleting it leaves the item an empty mapping, which a
+    /// format may have no way to write in the item's place (figl's `ys[1]`
+    /// or `r[]` header over `> k = 1`).
+    fn empties_an_item_mapping(&self, path: &[PathSegment<'_>]) -> bool {
+        let Some((_, up)) = path.split_last() else { return false };
+        let Ok(parsed) = self.parsed() else { return false };
+        let Ok(map) = parsed.ast.get_val_by_path(up) else { return false };
+        let only = matches!(map.kind, NodeKind::Mapping(Some(f)) if parsed.ast.node(f).next_sibling.is_none());
+        only && map.id != parsed.ast.root
+            && parsed.ast.parent_of(map.id).is_some_and(|p| matches!(parsed.ast.kind_of(p), NodeKind::Sequence(_)))
+    }
+
+    /// `e`, or `NoEmptyItemMapping` when the delete emptied a list item's
+    /// mapping (`empties_item`) and the format could not read what was left:
+    /// the item has no spelling as an empty mapping in its place. The text
+    /// that failed was the engine's, not a caller's.
+    fn named_item_refusal(&mut self, e: Error, empties_item: bool) -> Error {
+        if empties_item && self.splice_rejected {
+            self.splice_rejected = false;
+            return err!(NoEmptyItemMapping);
+        }
+        e
+    }
+
+    fn delete_key_spelled(&mut self, path: &[PathSegment<'_>]) -> Result<()> {
         let removed = self.entry_index(path);
         let before = self.take_before();
         let mut spellings = 0usize;
@@ -4929,6 +4959,11 @@ impl<'l> Editor<'l> {
     /// spelling first (`repeated_entries`), and the whole is one edit.
     pub fn delete_container(&mut self, path: &[PathSegment<'_>]) -> Result<()> {
         self.require_container_op("deleteContainer")?;
+        let empties_item = self.empties_an_item_mapping(path);
+        self.delete_container_spelled(path).map_err(|e| self.named_item_refusal(e, empties_item))
+    }
+
+    fn delete_container_spelled(&mut self, path: &[PathSegment<'_>]) -> Result<()> {
         let repeated = self.repeated_entries(path)?;
         if repeated.is_empty() {
             return self.delete_section(path);

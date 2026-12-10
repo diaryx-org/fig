@@ -232,6 +232,9 @@ pub fn edit_status(err: Error) -> Status {
         // Deleting the only item of a root list where the empty document is
         // an empty mapping.
         "NoEmptyRootList" => Status::UnsupportedOperation,
+        // Deleting the only entry of a list item's mapping where the item
+        // has no spelling as an empty mapping in its place.
+        "NoEmptyItemMapping" => Status::UnsupportedOperation,
         // A value the format cannot represent at all.
         "NullUnsupported" | "NonFiniteNumber" => Status::UnsupportedFormat,
         // Multi-line trailing comment text, or plist comment text with `--`.
@@ -2139,7 +2142,7 @@ mod tests {
             err!(NullUnsupported), err!(MultilineComment), err!(InvalidComment), err!(CommentsUnanchored),
             err!(RendererRefused), err!(ImplicitSection), err!(ContainerClosesOnItsLine), err!(NotAKey),
             err!(NonFiniteNumber), err!(CommentInsideValue), err!(DeleteChangedOtherValues),
-            err!(NoEmptyRootList), err!(EditReadsBackWrong),
+            err!(NoEmptyRootList), err!(NoEmptyItemMapping), err!(EditReadsBackWrong),
         ];
         for e in refusals {
             assert_ne!(Status::ParseError, edit_status(e), "{e:?}");

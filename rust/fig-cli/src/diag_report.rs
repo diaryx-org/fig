@@ -266,6 +266,13 @@ fn report_unhandled_impl(term: &mut Terminal, err: Error, file: Option<&str>, bi
             term.write_str(": that is the only item of the document's root list, and this format has no spelling for an empty root list — an empty document reads back as an empty mapping\n")?;
             help_line(term, "note", ": nothing was written — the file is byte-for-byte as it was.\n")?;
         }
+        // A delete that would leave a list item an empty mapping, in a
+        // format with no spelling for one in the item's place.
+        "NoEmptyItemMapping" => {
+            term.write_str(": that is the only entry of a list item's mapping, and this format has no way to write the item as an empty mapping where it stands\n")?;
+            help_line(term, "note", ": nothing was written — the file is byte-for-byte as it was.\n")?;
+            help_line(term, "help", &format!(": delete the whole item instead — `{binary_name} delete <file> <list>[<index>]`.\n"))?;
+        }
         // The refusals `fig_core::patch` makes rather than guessing.
         "PatchThroughAlias" => {
             term.write_str(": the patch targets a value that is a YAML alias (`*name`), which belongs to whatever defined its anchor\n")?;

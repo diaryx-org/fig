@@ -1,13 +1,21 @@
 ```fig
 title = A dotted key in a figl flow object cannot be deleted
 part_of = [Tasks](/docs/tasks/tasks.md)
-status = open
+status = done
 created = 2026-12-09
 updated = 2026-12-09
 description = Deleting a dotted entry of a figl flow object (`p = {a.b=1 a.d=3}`, `p.a.d`) is refused as unparseable or as changing other values, where TOML's inline tables take the same delete; figl's parser records no mention of a table a flow object's dotted key makes, so the editor cannot find where the entry begins
 ```
 
 # A dotted key in a figl flow object cannot be deleted
+
+**Status.** Done, in `fix(figl): delete a dotted key of a flow object as its
+entry`. The parser and its JavaScript twin record a region and an `Entry`
+mention for each table a flow object's dotted key makes or re-opens, as TOML's
+does; `splice_out_entry` asks `dotted_in_flow` first. The edit fixtures and a
+twin fixture, `flow-dotted.figl`, hold it. Deleting `p.a.b` of `{a.b=1 c=2
+a.d=3}` is still refused, in TOML too: `a` would move after `c`, and the
+delete guard refuses a reorder.
 
 **Where.** The figl parser's flow-object path
 (`languages/figl/rust/parser.rs`, the `get_or_create_map_container(target,

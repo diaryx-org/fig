@@ -1132,7 +1132,15 @@ class Parser {
       for (const seg of path.slice(0, -1)) {
         const fresh = !target.index.has(seg.name);
         const child = this.asMapping(this.getOrCreateMapContainer(target, seg));
-        if (fresh) implicit.push(child);
+        // A table the dotted key makes or re-opens is a section of the
+        // object, as TOML's inline tables' are: its line a region and the
+        // segment an "entry" mention, the one that made it by its entry.
+        if (fresh) {
+          implicit.push(child);
+          child.flowDotted = true;
+        } else {
+          child.reentries.push({ name: seg.span, mention: "entry" });
+        }
         target = child;
       }
       if (target.index.has(last.name)) this.failAt(last.span[0], "FigDuplicateKey");
@@ -1441,7 +1449,7 @@ class Parser {
 // it mid-way adds a mention alone.
 function isSection(node) {
   const v = node.value;
-  return v.kind === "container" && !v.container.closed && !v.container.isRoot;
+  return v.kind === "container" && ((!v.container.closed && !v.container.isRoot) || v.container.flowDotted === true);
 }
 
 function reenter(S, built, c) {

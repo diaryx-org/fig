@@ -2741,6 +2741,16 @@ impl<'l> Editor<'l> {
             empty.extend_from_slice(syn.flow_map_close);
             return self.replace_at_span(pair, &empty);
         }
+        // An entry of a table made by dotted keys inside a flow mapping
+        // (TOML's `b` in `it = { a.b = 1 }`) is that flow mapping's
+        // entry `a.b = 1`, not a line. A format may read that table as
+        // flow itself (figl's `{a.b=1 a.d=3}`), so this is asked first.
+        if is_mapping(&parent) {
+            if let Some(owner) = self.dotted_in_flow(&parsed, parent) {
+                let entry = dotted_entry_span(&parsed, owner.top, node);
+                return self.remove_flow_entry(entry, entry.start <= flow_first_entry_start(&parsed, owner.flow));
+            }
+        }
         if is_mapping(&parent) && self.is_flow_node(&parsed, parent) {
             // Find the entry's immediate predecessor: `remove_flow_item`
             // drops the *following* comma for the first entry and the
@@ -2760,15 +2770,6 @@ impl<'l> Editor<'l> {
                 _ => span.start,
             };
             return self.remove_flow_entry(Span::new(entry_start, span.end), prev.is_none());
-        }
-        // An entry of a table made by dotted keys inside a flow mapping
-        // (TOML's `b` in `it = { a.b = 1 }`) is that flow mapping's
-        // entry `a.b = 1`, not a line.
-        if is_mapping(&parent) {
-            if let Some(owner) = self.dotted_in_flow(&parsed, parent) {
-                let entry = dotted_entry_span(&parsed, owner.top, node);
-                return self.remove_flow_entry(entry, entry.start <= flow_first_entry_start(&parsed, owner.flow));
-            }
         }
         let source = &self.source[..];
         let line_start = line_start_before(source, span.start);

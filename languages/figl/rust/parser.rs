@@ -2191,6 +2191,12 @@ impl<'s, 't> Parser<'s, 't> {
                 if let Err(e) = self.as_mapping(child) {
                     return Err(self.fail_span(seg.span.start, seg.span.end, e));
                 }
+                // A table the dotted key makes or re-opens is a section of
+                // the object, as TOML's inline tables' are: the line is one
+                // of its regions and the segment an `Entry` mention, which is
+                // how the editor finds the entry `a.d=3` that writes `d`.
+                self.region(child, seg.span.start)?;
+                self.w.mention(child, seg.span, MentionKind::Entry)?;
                 target = child;
             }
             if self.children.get(&self.w, target, &last.name).is_some() {

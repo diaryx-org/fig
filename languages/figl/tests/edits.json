@@ -860,11 +860,40 @@
       ]
     },
     {
-      "id": "a dotted key inside a flow object is no container name",
-      "note": "Zig error NotASection.",
+      "id": "a table a flow object's dotted keys make is renamed at every key that names it",
+      "note": "As TOML's inline table `t = { a.b = 1, a.c = 2 }` is. The table is a section of the object: its line a region, each `a.` an entry mention.",
       "source": "t = {a.b = 1, a.c = 2}\n",
       "steps": [
-        { "op": "renameContainer", "args": [["t", "a"], "q"], "expect": { "ok": false, "status": "InvalidArgument" } }
+        { "op": "renameContainer", "args": [["t", "a"], "q"], "expect": { "ok": true, "source": "t = {q.b = 1, q.c = 2}\n" } }
+      ]
+    },
+    {
+      "id": "a dotted key in a flow object is deleted as its entry [1]",
+      "source": "p = {a.b=1 c=2 a.d=3}\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["p", "a", "d"]], "expect": { "ok": true, "source": "p = {a.b=1 c=2}\n" } }
+      ]
+    },
+    {
+      "id": "a dotted key in a flow object is deleted as its entry [2]",
+      "source": "p = {a.b=1 a.d=3}\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["p", "a", "b"]], "expect": { "ok": true, "source": "p = {a.d=3}\n" } }
+      ]
+    },
+    {
+      "id": "a dotted key in a flow object is deleted as its entry [3]",
+      "note": "The last entry of a table made by dotted keys takes the table with it.",
+      "source": "p = {c=2, a.d=3}\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["p", "a", "d"]], "expect": { "ok": true, "source": "p = {c=2}\n" } }
+      ]
+    },
+    {
+      "id": "a dotted key in a flow object is deleted as its entry [4]",
+      "source": "p = {a.x.y=1 a.x.z=2 c=3}\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["p", "a", "x", "z"]], "expect": { "ok": true, "source": "p = {a.x.y=1 c=3}\n" } }
       ]
     },
     {

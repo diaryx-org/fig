@@ -23,7 +23,7 @@ unsafe fn tbl<'a>(t: *mut FigTable) -> Option<&'a mut FigTable> {
     unsafe { t.as_mut() }
 }
 
-/// `tableNode`: the table, when `node` names one of its rows.
+/// The table, when `node` names one of its rows.
 ///
 /// # Safety
 ///

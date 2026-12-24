@@ -84,8 +84,8 @@ pub fn parse_char_literal(slice: &[u8]) -> Result<u32, Error> {
             if n == 1 {
                 return Ok(inner[0] as u32);
             }
-            // A sequence cut short by the closing quote reads past it in Zig;
-            // here it is a codepoint that does not decode.
+            // A sequence cut short by the closing quote is a codepoint that
+            // does not decode.
             if inner.len() < n {
                 return Err(Error::InvalidUnicodeCodepoint(1));
             }

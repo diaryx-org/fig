@@ -1,5 +1,3 @@
-//! Port of kit/src/manifest.zig.
-//!
 //! The declared half of the `Language` interface — what a format supplies
 //! about its own syntax, rather than what the editor infers by testing which
 //! language it was instantiated with. A format declares `syntax`, `caps`,
@@ -11,23 +9,21 @@
 //! fragment the engine cannot: the renderers (`Renderer`, `RenderRequest`),
 //! methods of `language::Language`.
 //!
-//! It also holds the shape of a format-registry entry, `DialectInfo` (Zig's
-//! `Dialect(L)`), since each language declares its own dialects
+//! It also holds the shape of a format-registry entry, `DialectInfo`,
+//! since each language declares its own dialects
 //! (`Language::dialects`).
 //!
-//! **Strings (Rust).** Every string here is `&'static`: a compiled language
-//! declares them as constants, and a runtime language's live as long as its
-//! registration, which in Zig is the process (`Box::leak` them). Text a
-//! format splices into a document (markers, separators, literals, samples)
-//! is bytes; names a consumer prints (dialect names, `char_as`) are `str`.
-//! Zig's comptime-gating helpers `DialectOf`/`defaultDialect` have no
-//! counterpart: a dialect is a `Dialect` index, whatever the build.
+//! **Strings.** Every string here is `&'static`: a compiled language declares
+//! them as constants, and a runtime language's live as long as its
+//! registration (`Box::leak` them). Text a format splices into a document
+//! (markers, separators, literals, samples) is bytes; names a consumer prints
+//! (dialect names, `char_as`) are `str`.
 
 use super::ast::ExtKind;
 
 /// A dialect of a language: the ordinal of the language's own dialect enum
-/// (Zig's per-language `Type`: JSON's `JSON`/`JSONC`/`JSON5` are 0/1/2,
-/// YAML's `v1_2_2`/`v1_1` are 0/1). A language maps it internally.
+/// (JSON's `JSON`/`JSONC`/`JSON5` are 0/1/2, YAML's `V1_2_2`/`V1_1` are
+/// 0/1). A language maps it internally.
 pub type Dialect = u8;
 
 /// How one comment is delimited: the token that opens it and, for a paired
@@ -35,8 +31,7 @@ pub type Dialect = u8;
 /// plist's `<!-- … -->` is a pair. The engine writes a comment as `open`, a
 /// space, the text, and — when `close` is non-empty — a space and `close`;
 /// it strips the same shape when reading one back, and it finds a trailing
-/// comment by searching for `open`. A pair used to be inexpressible here,
-/// which is why plist hooked all six leading/trailing comment ops.
+/// comment by searching for `open`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommentDelimiter {
     pub open: &'static [u8],
@@ -196,7 +191,7 @@ pub struct Caps {
 }
 
 impl Caps {
-    /// Zig's defaults: `read` alone.
+    /// The defaults: `read` alone.
     pub const DEFAULT: Caps =
         Caps { read: true, edit: false, serialize: false, references: false, lossless: None, max_mapping_depth: None };
 }
@@ -209,7 +204,7 @@ impl Default for Caps {
 
 /// The scalar kinds a format spells natively, beyond the core four every
 /// serialize format has (boolean, string, number, and the two containers).
-/// Read by `lossless.rs`, whose `needsEnvelope` is exactly "the kind is one
+/// Read by `lossless.rs`, whose `needs_envelope` is exactly "the kind is one
 /// of these and the format did not mark it".
 ///
 /// One field per kind the envelope can carry: `null`, plus one per `ExtKind`
@@ -254,7 +249,7 @@ impl NativeKinds {
         data: false,
     };
 
-    /// The field for `k` (Zig reads it as `@field(kinds, @tagName(k))`).
+    /// The field for `k`.
     pub fn ext(&self, k: ExtKind) -> bool {
         match k {
             ExtKind::OffsetDatetime => self.offset_datetime,
@@ -306,10 +301,10 @@ pub enum SpliceStyle {
     /// Spliced in verbatim as source, so a string value needs its own quotes
     /// — YAML, TOML, ZON, fig.
     Literal,
-    /// Wrapped as a quoted, escaped string first (`edit_ops.jsonifyEdit`):
-    /// in `"` quotes, with `"` and `\` escaped as `\"` and `\\`, the C0
-    /// controls with a short form as `\b \f \n \r \t` and the rest as
-    /// `\u00XX`, and every other byte as itself — the JSON family.
+    /// Wrapped as a quoted, escaped string first: in `"` quotes, with `"` and
+    /// `\` escaped as `\"` and `\\`, the C0 controls with a short form as
+    /// `\b \f \n \r \t` and the rest as `\u00XX`, and every other byte as
+    /// itself — the JSON family.
     Escaped,
     /// Written as raw characters, so only the format's own separators can
     /// break it — INI, dotenv, `.properties`, plist, NestedText. (plist and
@@ -335,19 +330,18 @@ pub struct SpecName {
     pub dialect: Dialect,
 }
 
-/// One user-facing dialect of a language (Zig's `manifest.Dialect(L)`):
-/// everything about it that is not the language itself. A language declares
-/// its own as `Language::dialects` — one entry for most, three for JSON
-/// (json/jsonc/json5 share one `Language`) — and its registration lists each
-/// as a dialect row.
+/// One user-facing dialect of a language: everything about it that is not the
+/// language itself. A language declares its own as `Language::dialects` — one
+/// entry for most, three for JSON (json/jsonc/json5 share one `Language`) —
+/// and its registration lists each as a dialect row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct DialectInfo {
     /// The dialect's registered name. The entry that selects the language's
     /// `default_dialect` must be named `Language::name` (`validate` checks);
     /// the others are the language's business (JSON's `jsonc`/`json5`).
     pub name: &'static str,
-    /// The `Dialect` this row selects. `new` sets 0, the language's default
-    /// in every language in tree; only the JSON trio overrides it.
+    /// The `Dialect` this row selects. `new` sets 0; the JSON trio and TOML
+    /// override it.
     pub dialect: Dialect,
     /// How this dialect takes spliced edit text. See `SpliceStyle`.
     pub splice: SpliceStyle,
@@ -358,15 +352,15 @@ pub struct DialectInfo {
     /// empty file already parses as an empty root mapping, so the first key
     /// can just be inserted into it.
     pub empty_doc_seed: Option<&'static [u8]>,
-    /// The Zig printer declarations that write a whole document in this
-    /// dialect, and a single node: informational here, since a Rust
-    /// language's `print` dispatches on the dialect itself.
+    /// Names for the printers of a whole document in this dialect, and of a
+    /// single node. Nothing reads them: `Language::print` dispatches on the
+    /// dialect itself.
     pub print_name: &'static str,
     pub print_node_name: &'static str,
     /// The printer entry for a value FRAGMENT where it differs from the
     /// document's, or `None`. figl's document printer refuses a scalar root,
     /// which a whole figl document cannot be, but a value a caller built is
-    /// not a document. (Informational, as `print_name`.)
+    /// not a document. Nothing reads it, as `print_name`.
     pub print_fragment_name: Option<&'static str>,
     /// The `--spec` strings this dialect accepts and what each selects, each
     /// registered as a dialect row `<name>-<version>`. Empty for the dialects
@@ -378,7 +372,7 @@ pub struct DialectInfo {
 }
 
 impl DialectInfo {
-    /// A dialect row with Zig's defaults for everything but the three fields
+    /// A dialect row with the defaults for everything but the three fields
     /// it requires.
     pub const fn new(name: &'static str, splice: SpliceStyle, empty_doc_seed: Option<&'static [u8]>) -> DialectInfo {
         DialectInfo {
@@ -456,7 +450,7 @@ pub struct Prints {
 }
 
 impl Prints {
-    /// Zig's defaults around `holds`.
+    /// The defaults around `holds`.
     pub const fn new(holds: NativeKinds) -> Prints {
         Prints {
             holds,
@@ -478,8 +472,8 @@ impl Prints {
 /// syntax while JSONC and JSON5 do, and the splice is reparsed under
 /// whichever dialect the editor is holding.
 ///
-/// `Syntax::new` takes the three fields Zig requires and gives the rest
-/// Zig's defaults; spell a format's as
+/// `Syntax::new` takes the three fields with no default and gives the rest
+/// theirs; spell a format's as
 /// `Syntax { section_noun: Some(b"section"), ..Syntax::new(..) }`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Syntax {
@@ -489,8 +483,8 @@ pub struct Syntax {
 
     // ── ENTRIES ──
     /// The mapping key/value separator spliced by the generic flow-entry
-    /// insert helpers (`insertFlowMapEntry`/`insertFlowEntry`) and by
-    /// `writeMapValue`'s block-insert path — or `None` for a format that
+    /// insert helpers (`insert_flow_map_entry`/`insert_flow_entry`) and by
+    /// `write_map_value`'s block-insert path — or `None` for a format that
     /// owns every one of those paths itself and so has no answer to give.
     ///
     /// This is the separator the GENERIC engine writes, which need not be the
@@ -502,7 +496,7 @@ pub struct Syntax {
     /// question". plist's entries are a pair of sibling ELEMENTS with no
     /// separator to write, and its `render_entry` spells the whole entry;
     /// `validate` requires a `None` here to come with one, and the editor's
-    /// `kvSep` is where that is cashed in. A format with a flow form whose
+    /// `kv_sep` is where that is cashed in. A format with a flow form whose
     /// separator varies by object (fig) declares its default here and
     /// `flow_kv_sep_from_siblings` beside it.
     pub kv_sep: Option<&'static [u8]>,
@@ -539,8 +533,8 @@ pub struct Syntax {
     ///     empty mapping value (JSON object, TOML inline table, fig flow
     ///     map). ZON spells it `.{}`.
     ///   * YAML seeds with NOTHING (`""`) — a bare `key:`, i.e. a null value,
-    ///     which `insertKey` promotes to a real block mapping
-    ///     (`promoteNullToMapping`), taking block and inline values alike.
+    ///     which `insert_key` promotes to a real block mapping
+    ///     (`promote_null_to_mapping`), taking block and inline values alike.
     ///   * INI, plist and NestedText declare `None`: they have no literal
     ///     spelling for "an empty nested mapping" that the generic seed could
     ///     use (`{}` in INI is a two-character STRING value).
@@ -549,7 +543,7 @@ pub struct Syntax {
     /// Whether a BLOCK (non-flow) sequence can be edited in place.
     ///
     /// False for TOML alone: a non-flow TOML sequence is an array-of-tables,
-    /// which `appendContainerToSeq` handles instead, and TOML has no block
+    /// which `append_container_to_seq` handles instead, and TOML has no block
     /// scalar array. Append/prepend/remove/reorder all refuse with
     /// `NotAnInlineArray` when this is false. Default true.
     pub block_seq_editable: bool,
@@ -559,7 +553,7 @@ pub struct Syntax {
     /// comma-aware splice rather than by line.
     ///
     /// The engine tells flow from block by sniffing a container's first byte
-    /// (`splice.isFlow`), and the sniff is right for every format that has
+    /// (`lines::is_flow`), and the sniff is right for every format that has
     /// both shapes. It is wrong for a format that has neither: INI's root
     /// span is the whole file, so a file opening with `[section]` reads as a
     /// bracket-delimited flow root, and NestedText's `- item` lines are not a
@@ -570,8 +564,8 @@ pub struct Syntax {
 
     /// The bytes one level of block nesting adds to a line's prefix: two
     /// spaces for YAML (the default), four for NestedText, one `> ` marker
-    /// cell for fig. Read by the editor's `writeMapValue` and
-    /// `promoteNullToMapping`.
+    /// cell for fig. Read by the editor's `write_map_value` and
+    /// `promote_null_to_mapping`.
     pub indent_unit: &'static [u8],
 
     /// What introduces a block-sequence item, separator included: `- ` (the
@@ -626,12 +620,12 @@ pub struct Syntax {
     ///
     /// With it, the parser is expected to fill `Document::regions_of` with
     /// the header lines of every such container, and the generic
-    /// `deleteContainer`/`moveContainer`/`reorderContainers` are live.
+    /// `delete_container`/`move_container`/`reorder_containers` are live.
     pub section_noun: Option<&'static [u8]>,
 
     /// How a header line that opens a container of its own is spelled, for a
     /// section format that has one — TOML's `[a.b]` and `[[a.b]]`. With it
-    /// the engine's `insertContainer` and `appendContainerToSeq` are live.
+    /// the engine's `insert_container` and `append_container_to_seq` are live.
     /// `None` for a section format whose containers are not opened by a
     /// header line the engine could write on its own.
     pub section_header: Option<SectionHeader>,
@@ -639,8 +633,8 @@ pub struct Syntax {
     /// The key that MERGES another mapping's entries into this one — YAML's
     /// `<<` — or `None` for a format with no such key. With it declared, a
     /// key the document resolves through a merge but never spells out is
-    /// INHERITED: `replaceValAtPath` shadows it with a local entry and
-    /// `deleteKey` refuses it with `MergeOnlyKey`. The merge's resolution is
+    /// INHERITED: `replace_val_at_path` shadows it with a local entry and
+    /// `delete_key` refuses it with `MergeOnlyKey`. The merge's resolution is
     /// core (`AST::merged_child`).
     pub merge_key: Option<&'static [u8]>,
 
@@ -684,7 +678,7 @@ pub struct Syntax {
     pub line_continuation: Option<u8>,
 
     // ── EMPTY SEQUENCES ──
-    /// The empty-sequence seed `setAppend` and `setSequence` splice to start
+    /// The empty-sequence seed `set_append` and `set_sequence` splice to start
     /// a list that is not there yet, or `None` for a format with no spelling
     /// for an empty one — `empty_map_literal`'s twin. `[]` for JSON, TOML,
     /// YAML and fig; `.{}` for ZON; `<array/>` for plist.
@@ -700,7 +694,7 @@ pub struct Syntax {
 }
 
 impl Syntax {
-    /// The three fields Zig requires, with Zig's defaults for the rest.
+    /// The three fields with no default, with the defaults for the rest.
     pub const fn new(comments: Comments, kv_sep: Option<&'static [u8]>, empty_map_literal: Option<&'static [u8]>) -> Syntax {
         Syntax {
             comments,
@@ -735,9 +729,8 @@ impl Syntax {
     }
 }
 
-/// The fragment renderers a format may declare — `Decls.renderers` in
-/// `language.zig`, as an enum the engine can ask about
-/// (`Language::has_renderer`).
+/// The fragment renderers a format may declare, as an enum the engine can ask
+/// about (`Language::has_renderer`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Renderer {
     Value,
@@ -753,7 +746,7 @@ impl Renderer {
     pub const ALL: [Renderer; 7] =
         [Renderer::Value, Renderer::Entry, Renderer::Item, Renderer::Tail, Renderer::Key, Renderer::KeyName, Renderer::String];
 
-    /// The Zig declaration name: `renderValue` for `Value`.
+    /// The name `validate`'s messages use: `renderValue` for `Value`.
     pub fn decl_name(self) -> &'static str {
         match self {
             Renderer::Value => "renderValue",
@@ -766,7 +759,7 @@ impl Renderer {
         }
     }
 
-    /// The enum tag name as the wire spells it: `key_name` for `KeyName`.
+    /// The name as the wire spells it: `key_name` for `KeyName`.
     pub fn name(self) -> &'static str {
         match self {
             Renderer::Value => "value",
@@ -813,13 +806,13 @@ pub struct RenderRequest<'a> {
 /// What fig's bare-literal rules make of the text a value renderer is
 /// handed: `null`, `true`/`false`, a number (integer or float), a datetime
 /// shape, or a string — the classification the `.fig` dialect gives a bare
-/// token (`languages/figl/tokenizer.zig`'s `sniffBare`: `Yes` and `007` stay
-/// strings), computed once by the engine over the text trimmed of whitespace
-/// and passed to `render_value`, so that no format restates the rule and
-/// every format's `set` means the same thing by `42`. A datetime is a string
-/// in the node table; here it is its own answer, since a renderer spells it
-/// differently (plist's `<date>`). The names (`name`) are the spelling on
-/// the runtime vtable and the helper wire.
+/// token (`literal::sniff_bare`: `Yes` and `007` stay strings), computed once
+/// by the engine over the text trimmed of whitespace and passed to
+/// `render_value`, so that no format restates the rule and every format's
+/// `set` means the same thing by `42`. A datetime is a string in the node
+/// table; here it is its own answer, since a renderer spells it differently
+/// (plist's `<date>`). The names (`name`) are the spelling on the runtime
+/// vtable and the helper wire.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Literal {
     Null,
@@ -834,7 +827,7 @@ pub enum Literal {
 impl Literal {
     pub const ALL: [Literal; 6] = [Literal::Null, Literal::Bool, Literal::Int, Literal::Float, Literal::Datetime, Literal::String];
 
-    /// The tag name: `null`, `bool`, `int`, `float`, `datetime`, `string`.
+    /// The name: `null`, `bool`, `int`, `float`, `datetime`, `string`.
     pub fn name(self) -> &'static str {
         match self {
             Literal::Null => "null",

@@ -47,24 +47,6 @@ extern "C" {
 // on; a HIGHER value is an incompatible ABI it was not built for. (`cargo xtask
 // abi-check` pins this macro to the library; `cargo xtask semver-check` requires
 // it to increment whenever the ABI diff against the last release is breaking.)
-//
-// History: 1 — core 2.0 through 2.9. 2 — core 3.0: FigEmbedType folded into
-// (FigEmbedContainer, FigFormat) pairs on every fig_embed_* selector, and
-// FIG_FORMAT_XML retired. 3 — 5.0: every render_* slot takes one
-// FigRenderRequest; the records a language writes (FigLanguageVTable,
-// FigSyntax, FigDialectDesc rows, FigNodeRow rows) and the ones fig hands a
-// language (FigNodeTable, FigPrintOptions, FigRenderRequest) carry their
-// size; FigLanguageVTable.lossless is a bitmask; fig_node_kind returns int
-// and reports FIG_NODE_EXTENDED. 4 — 6.0: core names no language;
-// FigSyntax loses key_style, and a language spells a key's name through
-// render_key_name; FigComments loses style for a declared block delimiter;
-// section_noun is a string; the node table is fig's — parse fills a FigTable
-// through the fig_table_* calls and print reads a FigTableView of 32-byte
-// FigRows and sparse side facts — and free_table is gone; FigFormat, its
-// FIG_FORMAT_* enumerators and FIG_FORMAT_RUNTIME_BASE are gone, and every
-// format is a registered language's handle, from 1; embedding has left fig
-// for twig, and with it every fig_embed_* call, FigEmbed, FigEmbedContainer,
-// FigRegion and FigSpan.
 #define FIG_ABI_VERSION 4
 
 // Linked-library version, packed as (major << 16) | (minor << 8) | patch.
@@ -153,7 +135,7 @@ typedef enum FigStatus {
     // The operation is not defined for these arguments, though each argument is
     // individually valid — as distinct from FIG_STATUS_INVALID_ARGUMENT (a
     // malformed call) and FIG_STATUS_UNSUPPORTED_FORMAT (a format this build
-    // cannot handle). Added in core 2.7.0; see fig_editor_uncomment_leading
+    // cannot handle); see fig_editor_uncomment_leading
     // (lines that turned out not to be an entry).
     FIG_STATUS_UNSUPPORTED_OPERATION = 6,
     FIG_STATUS_INTERNAL_ERROR = 255,
@@ -165,8 +147,7 @@ typedef enum FigStatus {
 // process, in registration order, from 1; 0 and negative values name no
 // format. They are never pinned: a caller that persists a format persists
 // its name. A handle never handed out returns FIG_STATUS_UNSUPPORTED_FORMAT
-// everywhere, and 0 from fig_format_capabilities. (Through 5.x a compiled
-// format had a FIG_FORMAT_* enumerator; core 6.0 compiles no format in.)
+// everywhere, and 0 from fig_format_capabilities.
 
 // Capability bits, OR-combined in the return of fig_format_capabilities.
 typedef enum FigCapability {
@@ -778,8 +759,7 @@ typedef enum FigWarningCause {
 // FigWarning is caller-allocated and `size` is its version tag, the same policy
 // FigSerializeOptions/FigError follow: set `size` to sizeof(FigWarning) and the
 // library writes only the fields `size` covers, so the struct can gain fields
-// without breaking an older caller's layout. (This replaced an earlier
-// library-allocated array, which could not grow this way.)
+// without breaking an older caller's layout.
 typedef struct FigWarning {
   uint32_t size;        // caller sets sizeof(FigWarning); see note above
   int code;
@@ -1375,7 +1355,7 @@ FigStatus fig_value_warning(FigValue *value, size_t index, FigWarning *out);
 // How a number's lexeme is spelled for a format, which datetime a bare
 // token is, what a bare token means, and how a string is quoted as JSON:
 // the rules fig's own languages are written with, for a language written
-// outside fig (in C, Zig, Rust, or a runner's JavaScript or Lua). The same
+// outside fig (in C, Rust, or a runner's JavaScript or Lua). The same
 // functions, under the same names, are the exports of the kit's WebAssembly
 // module (`fig-kit.wasm`), which the TypeScript binding's kit answers
 // through. Each reads `len` bytes at `raw` and keeps nothing.

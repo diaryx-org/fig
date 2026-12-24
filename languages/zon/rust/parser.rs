@@ -1,16 +1,10 @@
-//! Port of languages/zon/src/parser.zig.
-//!
 //! ZON (Zig Object Notation) parser.
 //!
-//! Unlike the JSON/YAML parsers, this one hand-rolls NO tokenizer. ZON is a
-//! subset of Zig source, so we lean on the Zig standard library's own
-//! parser: `std.zig.Ast.parse(.zon)` produces a lossless syntax tree — token
-//! spans and raw source bytes preserved — which we walk into fig's AST. This
-//! is the one format where the stdlib carries the lexing/parsing for us,
-//! precisely because `std.zig.Ast` is a formatter-grade *concrete* syntax
-//! tree (it backs `zig fmt`), so it keeps the source fidelity fig's
-//! Document/span model needs. (In Rust that tokenizer and parser are ported
-//! alongside: `zig_tokenizer.rs`, `zig_parse.rs`, `zig_string_literal.rs`.)
+//! ZON is a subset of Zig source, so this one hand-rolls no grammar: ports of
+//! the Zig standard library's own tokenizer, parser and string-literal decoder
+//! (`zig_tokenizer.rs`, `zig_parse.rs`, `zig_string_literal.rs`) produce a
+//! syntax tree, which is walked into the node table fig hands it. Each node
+//! keeps its token spans, which fig's Document/span model needs.
 //!
 //! Enum and char literals — types the abstract model has no plain variant
 //! for — are preserved as `extended` nodes (`ExtKind::EnumLiteral` /
@@ -18,14 +12,10 @@
 //! printer renders them best-effort: an enum literal as a string (`"foo"`), a
 //! char as its codepoint.
 //!
-//! Remaining best-effort, niche behavior:
-//!   * `inf` / `nan` become float numbers with verbatim raw text; a JSON
-//!     printer will then emit non-conformant `inf`/`nan` tokens.
-//!   * Non-decimal / underscored numbers (`0x1F`, `1_000`) keep their raw
-//!     text, which is valid ZON but NOT valid JSON when converted.
-//!
-//! This parser is coupled to the Zig compiler's internal `std.zig.Ast` API,
-//! which shifts between releases — the deliberate trade for the cheap impl.
+//! Numbers keep their raw text: `inf` / `nan` as floats, non-decimal and
+//! underscored ones (`0x1F`, `1_000`) as written. Making one legal in another
+//! format is that format's printer's job: JSON's writes the last two in
+//! decimal and refuses `inf` / `nan`.
 //!
 //! Errors: `InvalidZon` (the Zig parser found an error, or a literal does
 //! not decode), `UnsupportedZon` (a Zig expression ZON has no value for).
@@ -51,7 +41,7 @@ struct Parser<'t> {
     /// The table being written. A decoded string is copied into it by
     /// `w.add`.
     w: RowWriter<'t>,
-    // Comment layer. `std.zig.Ast` discards `//` comments (its tokenizer
+    // Comment layer. The syntax tree has no `//` comments (its tokenizer
     // treats them as whitespace), so they're recovered by byte-scanning the
     // source *gaps* between nodes — `absorb_comments_up_to(pos)` scans
     // `[scan_pos, pos)`, which holds only punctuation/whitespace/comments
@@ -283,10 +273,10 @@ impl<'t> Parser<'t> {
     fn string_literal(&mut self, node: NodeIndex) -> Result<NodeId> {
         let span = self.node_span(node);
 
-        // Let stdlib decode escapes and join multiline `\\` lines for us.
+        // Decodes escapes and joins multiline `\\` lines.
         let mut decoded: Vec<u8> = Vec::new();
-        // `Ast.parse` already validated syntax, so a decode failure here is
-        // not expected; treat defensively as malformed input.
+        // The syntax tree does not check a literal's escapes, so a bad one
+        // fails here.
         self.parse_str_lit(node, &mut decoded).map_err(|_| err!(InvalidZon))?;
 
         self.add_node(NodeKind::String(&decoded), span)
@@ -490,7 +480,7 @@ impl<'t> Parser<'t> {
     }
 }
 
-/// `std.mem.trim(u8, source[span], set)`, as a span.
+/// `source[span]` without any of `set` at either end, as a span.
 fn trim_span(source: &[u8], span: Span, set: &[u8]) -> Span {
     let s = &source[span.start..span.end];
     let start = s.iter().position(|c| !set.contains(c)).unwrap_or(s.len());

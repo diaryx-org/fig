@@ -1,4 +1,4 @@
-//! Port of kit/src/span.zig: a helper for selecting parts of a slice.
+//! A helper for selecting parts of a slice.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct Span {

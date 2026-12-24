@@ -1,5 +1,3 @@
-//! Port of languages/dotenv/src/tokenizer.zig.
-//!
 //! dotenv (.env) tokenizer. Turns a dotenv `&[u8]` into a list of Tokens.
 //!
 //! Like INI, line-oriented and context-sensitive (`in_value`, reset at every
@@ -71,7 +69,7 @@ impl TokenKind for Kind {
     }
 }
 
-/// `TokenizeError`: the names `tokenize` returns.
+/// The names `tokenize` returns.
 pub const TOKENIZE_ERRORS: &[&str] =
     &["UnexpectedCarriageReturn", "UnclosedString", "UnexpectedChar", "TrailingContent", "OutOfMemory"];
 

@@ -15,7 +15,7 @@ use crate::*;
 
 const HEADER: &str = include_str!("../../../bindings/c/include/fig.h");
 
-/// `abi-check`'s `collectDeclared`: every `fig_x(` on a non-comment line.
+/// Every `fig_x(` fig.h has on a non-comment line.
 fn declared() -> Vec<String> {
     let mut out = Vec::new();
     for line in HEADER.lines() {
@@ -213,7 +213,7 @@ unsafe extern "C" fn tinykv_print(
         while i < rows.len() {
             if i + 2 >= rows.len() || rows[i].kind != Kind::KEYVALUE || rows[i + 1].kind != Kind::STRING || rows[i + 2].kind != Kind::STRING {
                 set_message(err, "tinykv holds a flat string map");
-                (*err).code = 4; // FIG_REFUSAL unsupported_value
+                (*err).code = 4; // UnsupportedValue
                 return FigStatus::UnsupportedFormat as c_int;
             }
             for c in comments.iter().filter(|c| c.node as usize == i + 1 && c.slot == table::COMMENT_LEADING) {

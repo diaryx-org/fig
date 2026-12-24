@@ -1,34 +1,26 @@
-//! Port of src/contract/wire.zig: the helper wire as a `Language` over any
-//! transport.
+//! The helper wire as a `Language` over any transport.
 //!
 //! The out-of-process carrier of the runtime-language contract is JSON-RPC
 //! 2.0, one message per line — `describe` once, then `parse`, `print`,
 //! `render` and `split_stream` per call, one request to one response —
-//! specified in `docs/helper-protocol.md`. This module is fig's half of it:
-//! a `Language` (`WireLanguage`) whose methods write a request, hand it to a
+//! specified in `docs/helper-protocol.md`. This module is fig's half of it: a
+//! `Language` (`WireLanguage`) whose methods write a request, hand it to a
 //! `Transport`, and read the response back into the table and fragments the
-//! trait returns. In Zig the envelope is zigjr's and the methods fill a
-//! `Runtime.VTable`; here the envelope is written by hand, byte for byte as
-//! zigjr writes it, and the JSON is read by the small reader in `json`
-//! below, which reads an integer as an integer and keeps any other number as
-//! its text, as zigjr's fork does. What carries the line is the transport's
-//! business, and there are two: a child process's stdin and stdout
-//! (`Process`, the transport of the CLI's helper runner,
-//! `src/cli/languages.zig`), and the wasm module's host call (`crate::host`,
-//! `src/contract/host.zig`). Both register through the same
-//! `Registry::register_arc` a host's own language does (`register`); there
-//! is no second way in.
+//! trait returns. The JSON is read by the small reader in `json` below, which
+//! reads an integer as an integer and keeps any other number as its text. What
+//! carries the line is the transport's business, and there are two: a child
+//! process's stdin and stdout (`Process`, the transport of the CLI's helper
+//! runner, `rust/fig-cli/src/languages.rs`), and the wasm module's host call
+//! (`crate::host`). Both register through the same `Registry::register_arc` a
+//! host's own language does (`register`); there is no second way in.
 //!
 //! `table_to_json` and `table_from_json` are the node table on the wire, and
 //! are also what `fig lang table` prints and `fig lang check` holds a twin to
 //! — the shape a helper author reads is the shape this module writes.
 //!
-//! The Zig module's two layers — the vtable thunks (`parseThunk`,
-//! `printThunk`, `renderCall`, `splitStreamThunk`, which fill a C
-//! `ErrorInfo`) and the runtime registry's `Language` over them, which turns
-//! a status into an error name — are kept: the thunks are `WireLanguage`'s
-//! `parse_thunk`, `print_view`, `render_call` and `split_stream_thunk`,
-//! returning an `ErrorInfo`, and the trait methods are the runtime half.
+//! `WireLanguage` is in two layers: `parse_thunk`, `print_view`, `render_call`
+//! and `split_stream_thunk` make one call each and return an `ErrorInfo`,
+//! which the trait methods over them turn into an error name.
 //!
 //! # Public API
 //!
@@ -64,8 +56,8 @@
 //! pub mod json { pub enum Value; pub struct Object; pub fn parse(input: &[u8]) -> Result<Value>; }
 //! ```
 //!
-//! **What the CLI's helper runner calls** (`src/cli/languages.zig`'s
-//! `register`, given a configured `name` and `command`):
+//! **What the CLI's helper runner calls** (`rust/fig-cli/src/languages.rs`,
+//! given a configured `name` and `command`):
 //!
 //! ```text
 //! let argv = expand_argv(command);                  // the CLI's own `~` expansion
@@ -81,7 +73,7 @@
 //!
 //! and `fig lang table` prints a table with `table_to_json` over
 //! `convert::full_table(&doc).view()`. The wasm CLI's host languages
-//! (`cli/host_languages.zig`) go through `crate::host::register`.
+//! (`rust/fig-cli/src/host_languages.rs`) go through `crate::host::register`.
 
 use std::io::{BufRead, BufReader, Write};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
@@ -109,16 +101,14 @@ use json::{Object, Value};
 // ============================================================================
 
 /// The JSON the wire reads: a tree, read strictly (RFC 8259), with every
-/// integer lexeme that fits an `i64` an `Integer` and any other number kept
-/// as its text (`NumberString`) — the wire carries no floats, and zigjr's
-/// fork reads none (`wire_value.zig`). Objects keep their keys in order; a
-/// repeated key takes the later value in the earlier place, as
-/// `std.json.ObjectMap.put` does.
+/// integer lexeme that fits an `i64` an `Integer` and any other number kept as
+/// its text (`NumberString`) — the wire carries no floats. Objects keep their
+/// keys in order; a repeated key takes the later value in the earlier place.
 pub mod json {
     use crate::err;
     use crate::Result;
 
-    /// One JSON value (Zig's `std.json.Value`, less `float`).
+    /// One JSON value.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub enum Value {
         Null,
@@ -198,11 +188,10 @@ pub mod json {
     }
 
     /// Deeper than this is refused within one message's value, so a hostile
-    /// message cannot exhaust the stack (zigjr's `max_depth`).
+    /// message cannot exhaust the stack.
     pub const MAX_DEPTH: usize = 128;
 
-    /// How deep a document `parse` reads: `std.json` has no bound, but a
-    /// recursive reader needs one.
+    /// How deep a document `parse` reads: a recursive reader needs a bound.
     const PARSE_DEPTH: usize = 4096;
 
     /// A whole document: one value, whitespace around it, nothing else.
@@ -214,7 +203,7 @@ pub mod json {
         Ok(v)
     }
 
-    /// A cursor over complete input (`std.json.Scanner.initCompleteInput`).
+    /// A cursor over complete input.
     pub struct Scanner<'a> {
         s: &'a [u8],
         pub i: usize,
@@ -255,8 +244,8 @@ pub mod json {
         }
 
         /// The next key of an object whose `{` has been read, its `:` taken,
-        /// or `None` at its `}` (zigjr's `nextKey`). `first` is whether no
-        /// member has been read yet.
+        /// or `None` at its `}`. `first` is whether no member has been read
+        /// yet.
         pub fn next_key(&mut self, first: bool) -> Result<Option<String>> {
             if self.peek() == Some(b'}') {
                 self.i += 1;
@@ -452,8 +441,7 @@ pub mod json {
     }
 }
 
-/// Write a JSON string literal (`std.json.Stringify.encodeJsonString`, which
-/// escapes exactly what the kit's `json_string` does).
+/// Write a JSON string literal (the kit's `json_string::write_quoted`).
 pub fn json_string(w: &mut Vec<u8>, s: &[u8]) {
     json_string::write_quoted(w, s);
 }
@@ -473,9 +461,8 @@ pub trait Transport: Send {
     fn exchange(&mut self, request: &[u8]) -> Result<Vec<u8>>;
 }
 
-/// A transport and the id the last request carried (Zig's `Transport`, whose
-/// `last_id` is a field of its own): each request takes the next, and its
-/// response must carry the same.
+/// A transport and the id the last request carried: each request takes the
+/// next, and its response must carry the same.
 pub struct Channel {
     pub transport: Box<dyn Transport>,
     pub last_id: i64,
@@ -525,8 +512,7 @@ impl Refused {
 /// `HelperOutOfStep` (the response's id is not the request's).
 pub const ANSWER_ERRORS: &[&str] = &["HelperSpokeNoJson", "HelperSpeaksOldWire", "HelperOutOfStep"];
 
-/// zigjr's `writeRequestJson`, for a numeric id: its spacing is the bytes on
-/// the wire.
+/// Write one request with a numeric id. The spacing is the bytes on the wire.
 fn write_request(out: &mut Vec<u8>, method: &str, params: Option<&[u8]>, id: i64) {
     out.extend_from_slice(b"{\"jsonrpc\": \"2.0\", \"method\": \"");
     out.extend_from_slice(method.as_bytes());
@@ -549,7 +535,7 @@ pub fn call(c: &mut Channel, method: &str, params: Option<&[u8]>) -> Result<Answ
     read_answer(&line, id)
 }
 
-/// The envelope's fields as zigjr's `RpcResponse.jsonParse` reads them.
+/// The fields of a response's envelope.
 struct Envelope {
     jsonrpc: [u8; 3],
     /// `None` for a `null` id or none, else the number or string.
@@ -585,8 +571,8 @@ fn read_envelope(s: &mut json::Scanner<'_>) -> Result<Envelope> {
             }
             "result" => env.result = s.value(0, json::MAX_DEPTH)?,
             "error" => {
-                // `RpcResponseError.jsonParse`: an object, field by field;
-                // a repeated `error` starts from its defaults again.
+                // An object, field by field; a repeated `error` starts from
+                // its defaults again.
                 s.expect(b'{')?;
                 env.code = 0;
                 env.message.clear();
@@ -613,7 +599,7 @@ fn read_envelope(s: &mut json::Scanner<'_>) -> Result<Envelope> {
                 }
             }
             _ => {
-                // An unknown field is skipped (`ignore_unknown_fields`).
+                // An unknown field is skipped.
                 s.value(0, usize::MAX)?;
             }
         }
@@ -652,7 +638,7 @@ pub fn read_answer(line: &[u8], id: i64) -> Result<Answer> {
     Ok(Answer::Result(resp.result))
 }
 
-/// A sentence for a failed call, where the error's name would be a Zig name.
+/// A sentence for a failed call, or the error's name where there is none.
 pub fn failure_text(err: Error) -> &'static str {
     match err.name() {
         "HelperSpeaksOldWire" => "the helper speaks fig 5's wire, not JSON-RPC 2.0; rebuild it against fig 6",
@@ -707,7 +693,7 @@ impl Default for PrintOptions {
 }
 
 impl PrintOptions {
-    /// What `printNodeWith` tells a runtime printer of `options`.
+    /// What a printer outside core is told of `options`.
     pub fn of(options: &SerializeOptions) -> PrintOptions {
         PrintOptions {
             pretty: options.pretty,
@@ -720,8 +706,8 @@ impl PrintOptions {
     }
 }
 
-/// The C `Refusal` codes a printer names, 1 to 9, as the errors
-/// `printNodeWith` returns for them.
+/// The C `Refusal` codes a printer names, 1 to 9, as the errors `print`
+/// returns for them.
 const REFUSALS: [Error; 9] = [
     err!(NullUnsupported),
     err!(NonStringKey),
@@ -734,10 +720,10 @@ const REFUSALS: [Error; 9] = [
     err!(UnexpectedNodeKind),
 ];
 
-/// A parse that bypasses the wire (`host.zig`'s `nativeParse`): the dialect's
-/// name, the input, the table to fill. On a refusal it fills the `ErrorInfo`.
+/// A parse that bypasses the wire (`crate::host::Parse`): the dialect's name,
+/// the input, the table to fill. On a refusal it returns the `ErrorInfo`.
 pub(crate) type NativeParse = Box<dyn Fn(&str, &[u8], &mut Table) -> std::result::Result<(), ErrorInfo> + Send + Sync + std::panic::RefUnwindSafe>;
-/// A print that bypasses the wire (`host.zig`'s `nativePrint`).
+/// A print that bypasses the wire (`crate::host::Print`).
 pub(crate) type NativePrint =
     Box<dyn Fn(&str, &table::View<'_>, &PrintOptions) -> std::result::Result<Vec<u8>, ErrorInfo> + Send + Sync + std::panic::RefUnwindSafe>;
 
@@ -784,8 +770,8 @@ fn leak_bytes(s: &[u8]) -> &'static [u8] {
     Box::leak(s.to_vec().into_boxed_slice())
 }
 
-/// A string as the C record holds it: NUL-terminated, so it ends at its
-/// first NUL (`dupeSentinel`, read back with `std.mem.span`).
+/// A string as the C record holds it: NUL-terminated, so it ends at its first
+/// NUL.
 fn zstr(s: &str) -> &str {
     match s.find('\0') {
         Some(n) => &s[..n],
@@ -861,11 +847,9 @@ fn prints_of_wire(v: Option<&Value>) -> Option<Prints> {
     })
 }
 
-/// A `syntax` object as `manifest::Syntax`: the wire's `syntaxOf` into the C
-/// record and the runtime registry's `syntaxOf` out of it, every field not
-/// stated its Zig default. A half-stated `closed_containers` or
-/// `section_header` is noted in `faults`, which the C record's validation
-/// refuses.
+/// A `syntax` object as `manifest::Syntax`, every field not stated its
+/// default. A half-stated `closed_containers` or `section_header` is noted in
+/// `faults`, which `register` refuses.
 fn syntax_of(o: &Object, faults: &mut Vec<&'static str>) -> Syntax {
     let mut comments = Comments::NONE;
     if let Some(Value::Object(c)) = o.get("comments") {
@@ -1082,13 +1066,11 @@ fn language_from_description(channel: Channel, desc: &Value) -> Result<WireLangu
     })
 }
 
-/// Register `lang` in `registry`, as `Runtime.register` registers the vtable
-/// `describe` built: first the C record's rules a `Syntax` cannot carry
-/// (`validateVTable`: an editable language must state a syntax, and
-/// `closed_containers` and `section_header` must be whole), then
-/// `Registry::register_with`, which validates the rest and runs the harness
-/// over the samples, calling the helper for each. Returns the ABI integer of
-/// the first dialect row.
+/// Register `lang` in `registry`: first the rules a `Syntax` cannot carry (an
+/// editable language must state a syntax, and `closed_containers` and
+/// `section_header` must be whole), then `Registry::register_with`, which
+/// validates the rest and runs the harness over the samples, calling the
+/// helper for each. Returns the ABI integer of the first dialect row.
 ///
 /// Errors: `InvalidLanguage` (`registry::last_refusal` says why),
 /// `HarnessFailed`, `NameTaken`, `RegistryFull`.
@@ -1130,7 +1112,7 @@ impl WireLanguage {
         call(&mut c, method, Some(params))
     }
 
-    // ── the wire, per call (the vtable's thunks) ────────────────────────────
+    // ── the wire, per call ──────────────────────────────────────────────────
 
     /// `parse` with `{"dialect","input"}`: the table the helper answers,
     /// decoded into `out`, or the reason it gave.
@@ -1294,8 +1276,8 @@ impl Language for WireLanguage {
         self.samples
     }
 
-    /// The dialect's syntax, else the language's (the runtime registry's
-    /// `Language.syntax`), else none at all for a read-only format.
+    /// The dialect's syntax, else the language's, else none at all for a
+    /// read-only format.
     fn syntax(&self, dialect: Dialect) -> Syntax {
         if let Some(Some(s)) = self.dialect_syntax.get(dialect as usize) {
             return *s;
@@ -1320,9 +1302,9 @@ impl Language for WireLanguage {
         }
     }
 
-    /// `printNodeWith` over the wire: the tree's table (`document_to_table`;
-    /// the registry has already dropped comments when asked), its C options,
-    /// and the refusal's code as the failure it names.
+    /// Print over the wire: the tree's table (`document_to_table`; the
+    /// registry has already dropped comments when asked), its C options, and
+    /// the refusal's code as the failure it names.
     fn print(&self, dialect: Dialect, ast: &AST, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         if !self.caps.serialize {
             return Err(err!(FormatDisabled));
@@ -1358,8 +1340,7 @@ impl Language for WireLanguage {
     }
 
     /// One renderer call, when the description lists it. A refusal is the
-    /// helper's words in `registry::last_refusal` and `RendererRefused`
-    /// (the runtime registry's `rendererError`).
+    /// helper's words in `registry::last_refusal` and `RendererRefused`.
     fn render(&self, which: Renderer, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         if !self.renderers[renderer_index(which)] {
             return None;
@@ -1399,8 +1380,7 @@ impl Language for WireLanguage {
         self.render(Renderer::String, dialect, out, r)
     }
 
-    /// `Editor.hasRenderer`'s runtime answer: whether the description lists
-    /// it (a null check of the vtable slot), without asking the helper.
+    /// Whether the description lists it, without asking the helper.
     fn has_renderer(&self, _dialect: Dialect, which: Renderer) -> bool {
         self.renderers[renderer_index(which)]
     }
@@ -1424,7 +1404,7 @@ impl Language for WireLanguage {
 // ============================================================================
 
 /// One spawned helper's pipes: the transport of the CLI's helper runner
-/// (`src/cli/languages.zig`'s `Helper`). The helper's stderr is the CLI's.
+/// (`rust/fig-cli/src/languages.rs`). The helper's stderr is the CLI's.
 pub struct Process {
     child: Child,
     stdin: ChildStdin,
@@ -1437,7 +1417,7 @@ impl std::fmt::Debug for Process {
     }
 }
 
-/// An I/O error by the Zig name the same failure has.
+/// An I/O error by the name fig reports it under.
 fn io_error_name(e: &std::io::Error, otherwise: Error) -> Error {
     use std::io::ErrorKind;
     match e.kind() {
@@ -1561,8 +1541,7 @@ fn u32_of(v: Option<&Value>) -> Result<u32> {
 }
 
 /// A mention's `kind` as the table's byte: `header`, `entry`, `index` or
-/// `append`, and `header` for anything else, as the wire has always read a
-/// kind it does not name.
+/// `append`, and `header` for a kind the wire does not name.
 fn mention_kind(v: &Value) -> u8 {
     let kind = match v {
         Value::String(s) => match s.as_str() {
@@ -1586,11 +1565,11 @@ fn mention_name(b: u8) -> &'static str {
 }
 
 /// The table a helper answers `parse` with, decoded into `out`.
-/// `MalformedTable` for a shape the wire does not document. The wire spells
-/// a row as it always has — a bool's text is `true`/`false`, an extended
-/// scalar's kind is `ext_kind` beside a `string` (or `int`) row, and each
-/// side fact rides on its row — so a helper written before the ABI 4 table
-/// needs no change.
+/// `MalformedTable` for a shape the wire does not document. The wire spells a
+/// row its own way — a bool's text is `true`/`false`, an extended scalar's
+/// kind is `ext_kind` beside a `string` (or `int`) row, and each side fact
+/// rides on its row — which stays as it is when the table's layout changes, so
+/// that no helper need change.
 pub fn table_from_json(v: &Value, out: &mut Table) -> Result<()> {
     let Value::Object(o) = v else { return Err(err!(MalformedTable)) };
     if let Some(rv) = o.get("rows") {
@@ -1742,7 +1721,7 @@ fn write_text(w: &mut Vec<u8>, v: &table::View<'_>, key: &str, t: table::Text) {
 
 /// A table as the JSON a helper answers `parse` with and is handed for
 /// `print`: an absent optional is omitted, not `null`. The rows' side facts
-/// ride on their rows, as the wire has always spelled them.
+/// ride on their rows.
 pub fn table_to_json(w: &mut Vec<u8>, v: &table::View<'_>) {
     use table::Kind as K;
     w.extend_from_slice(b"{\"rows\":[");
@@ -1842,8 +1821,8 @@ pub fn table_to_json(w: &mut Vec<u8>, v: &table::View<'_>) {
         w.push(b'}');
     }
     w.push(b']');
-    // Absent, not empty, for the formats that have none — which is every
-    // helper written before the column existed.
+    // Absent, not empty, for the formats that have none, so a helper that
+    // knows no `directives` never meets the member.
     if !v.directives.is_empty() {
         w.extend_from_slice(b",\"directives\":[");
         for (i, d) in v.directives.iter().enumerate() {
@@ -2082,7 +2061,7 @@ pub(crate) mod tests {
         assert!(p.errors.is_empty());
     }
 
-    // ── beyond the Zig tests: the runtime half ─────────────────────────────
+    // ── the runtime half ───────────────────────────────────────────────────
 
     #[test]
     fn a_print_refusal_code_is_the_failure_it_names() {

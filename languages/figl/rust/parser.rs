@@ -1,5 +1,3 @@
-//! Port of languages/figl/src/parser.zig.
-//!
 //! fig authoring dialect — block-layer + flow-mode parser. See DESIGN.md for
 //! the full grammar; this file implements the "Implied implementation shape":
 //! a line splitter (markers/key/value dispatch, inline here rather than a
@@ -40,16 +38,15 @@
 //!
 //! Every node also carries a source `Span` (see `finish_spans`) — the
 //! foundation the editor needs to splice edits in place. Whole-container
-//! structural ops — the generic `deleteContainer`/`moveContainer`/
-//! `reorderContainers` — are built on those spans plus
+//! structural ops — the generic `delete_container`/`move_container`/
+//! `reorder_containers` — are built on those spans plus
 //! `Document::regions_of`, which this parser fills with every block
 //! container's header lines (see `new_block_container` and
 //! `resolve_header_final`).
 //!
-//! **Rust.** Zig's parser struct is also a language's parse handle; here the
-//! entry points are free functions and `Parser` is the parse in progress. Its
-//! arenas are gone: a decoded text is a `Vec` its row copies, a source text a
-//! slice of the table's own source (so `Table::text` keeps it there).
+//! The entry points are free functions and `Parser` is the parse in progress.
+//! A decoded text is a `Vec` its row copies, a source text a slice of the
+//! table's own source (so `Table::text` keeps it there).
 
 use std::borrow::Cow;
 use std::collections::HashMap;
@@ -70,9 +67,8 @@ use fig_kit::span::Span;
 use fig_kit::table::{self, Table, NONE};
 use fig_kit::{Error, Result};
 
-/// `Error`: the names this parser fails with (Zig's `Parser.Error`, which
-/// includes the tokenizer's `ScanError` and `OutOfMemory`), in declaration
-/// order.
+/// `Error`: the names this parser fails with, the tokenizer's and
+/// `OutOfMemory` included.
 pub const ERRORS: &[&str] = &[
     // A container ended up with children of both shapes (`key = v` AND `*`).
     "FigMixedContainerChildren",
@@ -148,7 +144,7 @@ pub const ERRORS: &[&str] = &[
     "FigFlowCommentedClose",
     // The input bytes are not valid UTF-8.
     "FigInvalidUtf8",
-    // The tokenizer's `ScanError`.
+    // The tokenizer's errors.
     "FigUnclosedString",
     "FigBadEscape",
     "OutOfMemory",
@@ -251,8 +247,7 @@ pub fn short_label(code: Error) -> &'static str {
 
 /// Shared byte-offset → line/col + `file:line:col:` report rendering — the
 /// half of the diagnostic system that has nothing to do with fig's own error
-/// codes (`kit::parse_diagnostic`), re-exported under the names the Zig
-/// parser gives them.
+/// codes (`fig_kit::parse_diagnostic`), re-exported.
 pub use parse_diagnostic::{locate_offset, Location};
 
 /// The compiler-style report both severities share: `file:line:col: <label>:
@@ -290,7 +285,7 @@ impl Diagnostic {
     }
 }
 
-/// What an authoring-time lint is about (Zig's `Warning.Code`).
+/// What an authoring-time lint is about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WarningCode {
     /// A bare token spelling a bool/null from another config language
@@ -328,7 +323,7 @@ pub enum WarningCode {
 }
 
 impl WarningCode {
-    /// The Zig tag name (`string_looks_like_literal`), as the LSP reports it.
+    /// The code's name (`string_looks_like_literal`), as the LSP reports it.
     pub fn name(self) -> &'static str {
         match self {
             WarningCode::StringLooksLikeLiteral => "string_looks_like_literal",
@@ -520,7 +515,7 @@ impl Reached {
 
 const BOM: &[u8] = b"\xEF\xBB\xBF";
 
-/// The parse in progress: Zig's `Parser` struct as `parseImpl` makes it.
+/// The parse in progress.
 pub struct Parser<'s, 't> {
     source: &'s [u8],
     pos: usize,
@@ -642,8 +637,7 @@ fn parse_impl(t: &mut Table, input: &[u8], format: Type, out: &mut Report, recov
     // dispatch relies on.
     let _ = format;
 
-    // A fig document must be valid UTF-8 (checked once, up front — mirrors
-    // TOML's `parseOnce`).
+    // A fig document must be valid UTF-8 (checked once, up front).
     if std::str::from_utf8(input).is_err() {
         return Err(err!(FigInvalidUtf8));
     }
@@ -702,8 +696,7 @@ impl<'s, 't> Parser<'s, 't> {
         // Recover mode collected its errors into `self.diagnostics` instead of
         // returning them. If any fired, the rows may be malformed, so leave
         // them unfinished: surface every diagnostic (source order) and return
-        // the first code, so callers that branch on "did it parse?" behave
-        // exactly as before.
+        // the first code, as a non-recovering parse would.
         if let Some(&first) = self.diagnostics.first() {
             out.diag = Some(first);
             out.errors = self.diagnostics.clone();
@@ -732,7 +725,7 @@ impl<'s, 't> Parser<'s, 't> {
 
     /// Record an authoring-time lint spanning `[start, end)` — a precise token
     /// extent so an editor squiggles exactly that token instead of the whole
-    /// line. (Zig's point-only `warn` has no caller.)
+    /// line.
     fn warn_at(&mut self, code: WarningCode, start: usize, end: usize) -> Result<()> {
         self.warnings.push(Warning { code, offset: start, end: Some(end) });
         Ok(())
@@ -890,8 +883,8 @@ impl<'s, 't> Parser<'s, 't> {
             return self.parse_element_line(target, depth, s);
         }
         match self.peek().expect("a content line has content") {
-            // A `-` element line is the YAML habit (and fig's own pre-`*`
-            // spelling) — hard error naming the `*` form.
+            // A `-` element line is the YAML habit — hard error
+            // naming the `*` form.
             b'-' => Err(err!(FigForeignSyntaxDash)),
             b'[' => Err(err!(FigForeignSyntaxBracket)),
             _ => self.parse_key_line(target, depth),
@@ -1020,7 +1013,7 @@ impl<'s, 't> Parser<'s, 't> {
                 }
             }
         }
-        // `>-` glued to the run — the old dash element spelling.
+        // `>-` glued to the run — the YAML habit.
         if count > 0 && self.peek() == Some(b'-') {
             return Err(err!(FigForeignSyntaxDash));
         }
@@ -2325,7 +2318,7 @@ impl<'s, 't> Parser<'s, 't> {
         {
             self.warn_at(WarningCode::FlowMissingComma, vstart + i + 1, vstart + i + 2)?;
         }
-        // `Infinity`/`NaN` are NOT recognized here (JSON5 is dropped): they
+        // `Infinity`/`NaN` are NOT recognized here (this is not JSON5): they
         // sniff to plain strings, exactly as bare `inf`/`nan` do in the block
         // layer.
         let kind = self.sniff_to_kind_warned(text, vstart)?;
@@ -2576,8 +2569,7 @@ struct BareScan<'s> {
 }
 
 /// A typed value's kind: a node kind over the source, or a char literal's
-/// codepoint, which the annotation computes (Zig allocates it in the line's
-/// scratch).
+/// codepoint, which the annotation computes.
 enum TypedKind<'s> {
     Kind(NodeKind<'s>),
     Char(Vec<u8>),
@@ -2715,7 +2707,7 @@ fn compact_token_end(source: &[u8], from: usize) -> usize {
     i
 }
 
-/// The index of `needle` in `hay` (`std.mem.indexOf`).
+/// The index of `needle` in `hay`.
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.len() > hay.len() {
         return None;
@@ -3227,7 +3219,7 @@ mod tests {
     }
 
     /// Same as `expect_span`, but reads the *keyvalue* wrapper's span — what
-    /// the editor's `deleteKey`/`moveKey` splice.
+    /// the editor's `delete_key`/`move_key` splice.
     fn expect_entry_span(source: &str, path: &[PathSegment<'_>], expected: &str) {
         let doc = parse(source.as_bytes(), Type::Fig).unwrap();
         let node = doc.ast.get_node_by_path(path).unwrap();

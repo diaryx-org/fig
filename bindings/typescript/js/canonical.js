@@ -4,7 +4,7 @@
 // The canonical form is the tree spelled with nothing added — a total,
 // one-spelling encoding of every node kind fig has, the oracle two
 // documents are compared through — so this module touches every row the
-// wire can carry, which neither `dotenv.mjs` (flat) nor `plist.mjs` (XML)
+// wire can carry, which neither `dotenv.js` (flat) nor `plist.js` (XML)
 // does. The form, and the tree it makes — the contract this module is held
 // to, fixture by fixture, against the compiled `canonical`:
 //
@@ -35,8 +35,8 @@
 //
 // The compiled form is a parse/print pair with no editor, so `caps.edit` is
 // off and there is no `syntax`. Spans are byte offsets, 0-based, `[start,
-// end)`. The compiled build is opt-in (`zig build -Dcanonical=true`), which
-// is what `fig lang check js-canonical --against canonical` needs.
+// end)`. The compiled form is opt-in (`cargo build -p fig-cli --features
+// canonical`), which `fig lang check js-canonical --against canonical` needs.
 import * as fig from "@diaryx/fig/kit";
 import * as G from "@diaryx/fig/kit/grammar";
 
@@ -64,7 +64,7 @@ const trivia = G.trivia({ space: G.ws1, comment });
 
 const isContainer = (n) => n.kind === "mapping" || n.kind === "sequence";
 
-// The compiled printer's `impliedNumberKind`, so a bare lexeme reparses to
+// The compiled printer's `implied_number_kind`, so a bare lexeme reparses to
 // the same kind it was printed from.
 function impliedKind(raw) {
   const body = raw.replace(/^[+-]/, "");
@@ -513,7 +513,7 @@ function print(_dialect, t, _options) {
 const language = {
   name: "canonical",
   caps: { read: true, serialize: true },
-  // The Zig form owns no extension — it is selected by name — so the
+  // The compiled form owns no extension — it is selected by name — so the
   // extension is for the fixtures beside the tests.
   dialects: [{ name: "canonical", extensions: ["canonical"] }],
   samples: [

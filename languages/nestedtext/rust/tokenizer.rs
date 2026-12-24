@@ -1,5 +1,3 @@
-//! Port of languages/nestedtext/src/tokenizer.zig.
-//!
 //! NestedText tokenizer. Turns NestedText bytes into a list of `Line`s — ONE
 //! entry per physical line, already classified by the tag character(s) that
 //! start its content. This is a deliberate departure from every other
@@ -65,7 +63,7 @@ pub struct Line {
     pub line_no: usize,
 }
 
-/// `TokenizeError`: `InvalidIndentChar`.
+/// Fails with `InvalidIndentChar`.
 pub struct Tokenizer<'a> {
     pub str: &'a [u8],
     pub i: usize,

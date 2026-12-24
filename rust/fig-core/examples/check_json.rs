@@ -1,6 +1,6 @@
-//! Differential check for the JSON port: for each file given, parse it with
-//! the Rust JSON language and print the reprint (parse, then `print` in the
-//! same dialect), or `error: <ZigErrorName>` when the parse is refused.
+//! For each file given, parse it with the JSON language and print the reprint
+//! (parse, then `print` in the same dialect), or `error: <name>` when the
+//! parse is refused.
 //!
 //! Usage: check_json [-d json|jsonc|json5] [--compact] [--indent N] [--strip-comments] [--diag] FILE...
 //!

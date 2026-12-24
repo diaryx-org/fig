@@ -1,5 +1,3 @@
-//! Port of languages/json/src/parser.zig.
-//!
 //! The parser turns a JSON-formatted `&[u8]` into the node table fig hands
 //! it. It pulls the string's tokens from the Tokenizer one at a time and
 //! writes a row per node as it goes (`RowWriter`): a container when it
@@ -64,19 +62,20 @@ impl<'a> OpenContainer<'a> {
     }
 }
 
-/// The parser's own error names (Zig's `ParseError`): `UnclosedObject`,
-/// `UnclosedArray`, `UnclosedString`, `InvalidBool`, `InvalidNumber`,
-/// `UnexpectedToken`, `InvalidUnicodeEscape`. Its `Error` is these, the
-/// tokenizer's (`tokenizer::TOKENIZE_ERRORS`) and `OutOfMemory`.
+/// The parser's own error names: `UnclosedObject`, `UnclosedArray`,
+/// `UnclosedString`, `InvalidBool`, `InvalidNumber`, `UnexpectedToken`,
+/// `InvalidUnicodeEscape`. Its `Error` is these, the tokenizer's
+/// (`tokenizer::TOKENIZE_ERRORS`) and `OutOfMemory`.
 pub const PARSE_ERRORS: &[&str] =
     &["UnclosedObject", "UnclosedArray", "UnclosedString", "InvalidBool", "InvalidNumber", "UnexpectedToken", "InvalidUnicodeEscape"];
 
-/// The teaching message for `code` — one sentence naming the fix, same
-/// contract as fig's `describe` (DESIGN.md "every diagnostic names the
-/// fix"). JSON's flatter, single-state-machine grammar means many distinct
-/// mistakes (a missing comma, a bad key, a stray token) all surface as the
-/// same `UnexpectedToken` — so that message stays intentionally general; the
-/// caret still narrows it to the exact offending token.
+/// The teaching message for `code`: one sentence naming the fix, the same
+/// contract as the other languages' `describe` (languages/figl/DESIGN.md:
+/// every diagnostic names the fix). JSON's flatter,
+/// single-state-machine grammar means many distinct mistakes (a missing comma,
+/// a bad key, a stray token) all surface as the same `UnexpectedToken` — so
+/// that message stays intentionally general; the caret still narrows it to the
+/// exact offending token.
 pub fn describe(code: Error) -> &'static str {
     match code.name() {
         "UnclosedObject" => "unclosed object; add the missing `}`",
@@ -99,8 +98,8 @@ pub fn describe(code: Error) -> &'static str {
     }
 }
 
-/// A short (few-word) noun phrase for `code` — for a caret annotation
-/// (`^ unexpected token`), same purpose as fig's `shortLabel`.
+/// A short (few-word) noun phrase for `code` — for a caret annotation (`^
+/// unexpected token`).
 pub fn short_label(code: Error) -> &'static str {
     match code.name() {
         "UnclosedObject" => "unclosed object",
@@ -127,10 +126,8 @@ pub fn short_label(code: Error) -> &'static str {
 /// thread a location through every helper's return site (`get_string`,
 /// `get_number`, …); instead the main token loop knows which token it was
 /// dispatching when an error propagates and anchors the diagnostic on that
-/// token's whole span — less surgical than fig's per-site overrides (an
-/// invalid `\u` escape mid-string points at the whole string, not the 4
-/// offending hex chars), but a real location beats none, and JSON's flat
-/// grammar rarely needs finer resolution. A tokenizer failure anchors on the
+/// token's whole span: an invalid `\u` escape mid-string points at the whole
+/// string, not the 4 offending hex chars. A tokenizer failure anchors on the
 /// tokenizer's cursor instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Diagnostic {
@@ -152,9 +149,8 @@ impl Diagnostic {
 }
 
 /// An authoring-time lint: the document is valid JSON, but the shape is a
-/// likely mistake. Collected during the parse (valid alongside a failure
-/// too); the caller decides how to present it — same contract as fig's
-/// `Warning`.
+/// likely mistake. Collected during the parse (valid alongside a failure too);
+/// the caller decides how to present it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Warning {
     pub code: WarningCode,
@@ -197,8 +193,7 @@ impl Warning {
     }
 }
 
-/// Everything a parse reports besides the tree — mirrors fig's `Report`
-/// field-for-field.
+/// Everything a parse reports besides the tree.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Report {
     pub diag: Option<Diagnostic>,
@@ -379,10 +374,9 @@ pub fn get_string(format: Type, slice: &[u8]) -> Result<Cow<'_, [u8]>> {
     Ok(Cow::Owned(decoded))
 }
 
-/// Zig's `std.fmt.parseInt(T, buf, 16)` for an unsigned `T` whose largest
-/// value is `max`: an optional `+` or `-` sign, then hex digits with `_`
-/// allowed between them (never first or last). A negative value other than
-/// zero overflows. `None` for any failure.
+/// The unsigned number `buf` spells in hex, up to `max`: an optional `+` or
+/// `-` sign, then hex digits with `_` allowed between them (never first or
+/// last). A negative value other than zero overflows. `None` for any failure.
 fn zig_parse_int(buf: &[u8], max: u32) -> Option<u32> {
     let (neg, digits) = match buf.first() {
         None => return None,
@@ -476,8 +470,7 @@ pub fn parse_into(t: &mut Table, input: &[u8], format: Type) -> Result<()> {
 
 /// `parse_into`, but also fills `out`: `diag` on failure (error code + byte
 /// span, for `file:line:col` teaching messages), `warnings` always
-/// (authoring-time lints — currently just `DuplicateKey`). Mirrors fig's
-/// `Parser.parseWithReport` — the hook the CLI renders reports from.
+/// (authoring-time lints — currently just `DuplicateKey`).
 pub fn parse_with_report_into(t: &mut Table, input: &[u8], format: Type, out: &mut Report) -> Result<()> {
     parse_impl(t, input, format, Some(out), false)
 }
@@ -550,7 +543,7 @@ pub struct Parser<'a, 't> {
     /// failure (not just in `recover` mode).
     diagnostics: Vec<Diagnostic>,
     /// Authoring-time lints collected during the parse (see `WarningCode`).
-    /// Valid alongside a failure too, same as fig's.
+    /// Valid alongside a failure too.
     warnings: Vec<Warning>,
 }
 
@@ -1181,7 +1174,7 @@ fn after_open_delimiter(input: &[u8], token: Token) -> bool {
     false
 }
 
-/// Zig's `std.mem.trim`.
+/// `s` without any of `set` at either end.
 fn trim<'s>(s: &'s [u8], set: &[u8]) -> &'s [u8] {
     let mut a = 0;
     let mut b = s.len();

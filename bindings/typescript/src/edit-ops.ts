@@ -2,9 +2,8 @@
 //
 // `Editable` takes the bound `fig_editor_*` functions and the format a
 // `Value` is serialized to before splicing, and supplies every path-addressed
-// edit. Each
-// value-taking edit renders its `Value` through fig's serializer (stripping the
-// trailing newline) and lets the Zig editor re-frame indentation at the splice
+// edit. Each value-taking edit renders its `Value` through fig's serializer
+// (stripping the trailing newline) and lets the core editor re-frame indentation at the splice
 // site; the `*Raw` variants pass already-serialized text straight through.
 import { check, disposedError, type Format, type SerializeOptions } from "./types.ts";
 import { Frame, encodePath, encodeKeyList, encodeIndexList, readOutSlice, Status, type Segment } from "./ffi.ts";
@@ -227,7 +226,7 @@ export abstract class Editable {
 
   /** Insert `key:` mapped to already-serialized `text` at `path`. `key` is
    *  the key's name; the editor spells it as the format spells a key — a
-   *  string value, which this used to send, is not a key in ZON. */
+   *  string value is not a key in ZON. */
   insertValueRaw(path: readonly Segment[], key: string, text: string): void {
     const frame = new Frame();
     try {

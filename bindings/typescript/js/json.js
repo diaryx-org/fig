@@ -322,7 +322,7 @@ const language = {
     empty_map_literal: "{}",
     empty_seq_literal: "[]",
   },
-  // The extension the Zig language claims: a file by that name reaches
+  // The extension the compiled language claims: a file by that name reaches
   // whichever of the two is registered.
   dialects: [
     {

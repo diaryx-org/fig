@@ -1,12 +1,7 @@
-//! Port of src/editor.zig.
-//!
 //! The generic span-splice engine: `Editor`, which edits a document of any
 //! editable `Language` by splicing bytes into its source and reparsing, so
-//! every comment, blank line and spelling outside the edit is kept. In Zig it
-//! is `Editor(Language)`, generic over a comptime language; here it holds a
-//! `&dyn Language` and the dialect (`format`) it reads the document as, and
-//! every comptime question (`@hasDecl(Language, "renderX")`,
-//! `is_section_format`, …) is asked of the language at run time.
+//! every comment, blank line and spelling outside the edit is kept. It holds a
+//! `&dyn Language` and the dialect (`format`) it reads the document as.
 //!
 //! # Public API
 //!
@@ -22,13 +17,13 @@
 //!   `pub splice_rejected: bool` (set when the last splice's reparse failed:
 //!   the caller's text, not the file, is what does not parse).
 //!
-//! Every edit takes a path `&[PathSegment]` (`kit::ast::PathSegment`, `Key`
-//! or `Index`; an empty path is the root). Value, key and body texts are the
-//! format's own SPELLING (what the format would write), except where a
-//! method says it takes a NAME. An edit is atomic: on `Err` the source and
-//! the parse are exactly as they were. Errors are `crate::Error`s named as
-//! Zig names them (`NotFound`, `NotAMapping`, `DuplicateKey`,
-//! `CannotDeleteSection`, `EditReadsBackWrong`, …, or the parser's own).
+//! Every edit takes a path `&[PathSegment]` (`kit::ast::PathSegment`, `Key` or
+//! `Index`; an empty path is the root). Value, key and body texts are the
+//! format's own SPELLING (what the format would write), except where a method
+//! says it takes a NAME. An edit is atomic: on `Err` the source and the parse
+//! are exactly as they were. Errors are `crate::Error`s, told apart by name
+//! (`NotFound`, `NotAMapping`, `DuplicateKey`, `CannotDeleteSection`,
+//! `EditReadsBackWrong`, …, or the parser's own).
 //!
 //! Values:
 //! - `set(path, value_text)` — upsert; vivifies missing parents.
@@ -72,10 +67,9 @@
 //!   `reorder_containers(order: &[&[u8]])`,
 //!   `append_container_to_seq(path, body_text)`.
 //!
-//! Lower level (public in Zig, used by the CLI and the languages' tests):
-//! `replace_at_span(span, text)`, `indent_at(at)`, `write_map_value`,
-//! `insert_block_key`, `gather_regions`, `section_extent_end`, and the free
-//! function `literal_of`.
+//! Lower level: `replace_at_span(span, text)`, `indent_at(at)`,
+//! `write_map_value`, `insert_block_key`, `gather_regions`,
+//! `section_extent_end`, and the free function `literal_of`.
 
 pub mod regions;
 pub mod splice;
@@ -103,9 +97,9 @@ use crate::kit::span::Span;
 use crate::kit::table;
 use crate::{Error, Result};
 
-/// What the bare-literal rule (`kit/literal.rs`) makes of `text`, trimmed
-/// of whitespace: the `Literal` a value renderer is handed. `true`, `42`,
-/// `2.5`, `2026-09-10` and `null` are typed and `Yes`, `007` and `TRUE`
+/// What the bare-literal rule (`rust/fig-kit/src/literal.rs`) makes of `text`,
+/// trimmed of whitespace: the `Literal` a value renderer is handed. `true`,
+/// `42`, `2.5`, `2026-09-10` and `null` are typed and `Yes`, `007` and `TRUE`
 /// stay strings, in every format alike.
 pub fn literal_of(text: &[u8]) -> Literal {
     match bare_literal::sniff_bare(trim(text, b" \t\r\n")) {
@@ -162,8 +156,7 @@ fn last_is_index(path: &[PathSegment<'_>]) -> bool {
     matches!(path.last(), Some(PathSegment::Index(_)))
 }
 
-/// Zig's `.?` on a container's first or last child, which the caller knows
-/// is there.
+/// A container's first or last child, which the caller knows is there.
 fn present<T>(x: Option<T>) -> Result<T> {
     x.ok_or(err!(NotFound))
 }
@@ -395,11 +388,8 @@ enum ItemOp {
     Insert,
 }
 
-/// The source as it stood before an edit, for a check to compare the
-/// edit's result with and to roll it back to, and the document parsed
-/// from it (Zig keeps that document alive across the edit's reparse
-/// — `kept` — so the check need not parse the backup again; here the
-/// document is shared, and simply held).
+/// The source as it stood before an edit, for a check to compare the edit's
+/// result with and to roll it back to, and the document parsed from it.
 struct Before {
     bytes: Vec<u8>,
     doc: Option<Arc<Document>>,
@@ -432,10 +422,9 @@ pub struct Editor<'l> {
     /// blame the text instead of the file. Cleared at the top of each
     /// splice, so it always describes the most recent one.
     pub splice_rejected: bool,
-    /// Whether this format has section nodes at all — a non-null
-    /// `section_noun` in any dialect (Zig's comptime `is_section_format`).
-    /// A runtime language answers "may be", with `syntax()` deciding per
-    /// entry at the call.
+    /// Whether this format has section nodes at all — a `section_noun` in any
+    /// dialect. A runtime language answers "may be", with `syntax()` deciding
+    /// per entry at the call.
     is_section_format: bool,
     /// Whether any dialect declares a `section_header`, and whether any
     /// declares its sequence form: the gates on the two ops that write a
@@ -481,9 +470,8 @@ impl<'l> Editor<'l> {
         self.lang
     }
 
-    /// Whether this format has section nodes at all (Zig's
-    /// `is_section_format`): a non-null `section_noun` in any dialect, or a
-    /// runtime language, which may.
+    /// Whether this format has section nodes at all: a `section_noun` in any
+    /// dialect, or a runtime language, which may.
     pub fn is_section_format(&self) -> bool {
         self.is_section_format
     }
@@ -605,7 +593,7 @@ impl<'l> Editor<'l> {
 
     /// The prefix a new line at the same nesting as the byte `at` needs.
     ///
-    /// For a format whose line prefix is STRUCTURAL (fig's `>` marker
+    /// For a format whose line prefix is STRUCTURAL (figl's `>` marker
     /// run, `Syntax.structural_indent`) it is the raw bytes from the line
     /// start to `at`, which reproduces the depth and the file's spaced or
     /// glued marker style. For every other format it is the line's
@@ -633,8 +621,7 @@ impl<'l> Editor<'l> {
         buf
     }
 
-    /// Whether this format renders `which` for the editor's dialect (Zig's
-    /// `@hasDecl`, or a runtime language's own `hasRenderer`).
+    /// Whether this format renders `which` for the editor's dialect.
     fn has_renderer(&self, which: Renderer) -> bool {
         self.lang.has_renderer(self.format, which)
     }
@@ -706,7 +693,7 @@ impl<'l> Editor<'l> {
 
     /// Write everything that follows a key on its entry: the separator
     /// and the value inline (`: v`, ` = v`), or the value re-framed onto
-    /// the following lines as a block (`:` then indented lines; fig's
+    /// the following lines as a block (`:` then indented lines; figl's
     /// bare header over a `>` body). `key_text` is the key as written —
     /// so a renderer can tell a NestedText multiline key, which takes no
     /// separator — or empty for the DOCUMENT ROOT, where the value stands
@@ -957,7 +944,7 @@ impl<'l> Editor<'l> {
     ///     typed element (`<integer>42</integer>`), so the text is
     ///     RENDERED through the format's `render_value` first.
     ///   * The slot's shape can change. Where the parser recorded the
-    ///     entry's separator (`Document::sep_span` — YAML, fig,
+    ///     entry's separator (`Document::sep_span` — YAML, figl,
     ///     NestedText), everything after the key is rewritten through
     ///     `write_tail`, so a block collection can descend onto the
     ///     following lines where the old value was inline. An item
@@ -968,7 +955,7 @@ impl<'l> Editor<'l> {
     /// runs (`CannotReplaceSection`). In TOML and INI a container's node
     /// span is only its KEY segment inside a `[header]`, so splicing into
     /// it would silently rename the section. A format whose block container
-    /// hangs under a bare header (fig) records a zero-width separator
+    /// hangs under a bare header (figl) records a zero-width separator
     /// there, and the reframe — which runs first — rewrites the
     /// container's body in place.
     ///
@@ -1076,7 +1063,7 @@ impl<'l> Editor<'l> {
         // everything after the key is rewritten through `write_tail`, so
         // the value may change shape between inline and block. This runs
         // ahead of the section veto because a format whose block
-        // container hangs under a bare header (fig) records a zero-width
+        // container hangs under a bare header (figl) records a zero-width
         // separator there, and its reframe rewrites the container's body
         // in place.
         if last_key(path).is_some() {
@@ -1696,7 +1683,7 @@ impl<'l> Editor<'l> {
         let span = parsed.span(&node);
         let source = &self.source[..];
         let line_start = self.leading_comment_line_start(&parsed, node);
-        // A format whose line prefix is STRUCTURAL (fig's `>` marker run)
+        // A format whose line prefix is STRUCTURAL (figl's `>` marker run)
         // copies the raw prefix; everywhere else it is pure whitespace.
         let indent = if self.syntax().structural_indent {
             &source[line_start..span.start]
@@ -2095,7 +2082,7 @@ impl<'l> Editor<'l> {
     /// it to end of line.
     ///
     /// Before the node, only indentation and the format's own line
-    /// introducers may stand (a `- `/`* ` item dash, a fig `>` marker run,
+    /// introducers may stand (a `- `/`* ` item dash, a figl `>` marker run,
     /// a `+` continuation). After it, only whitespace, one separating
     /// comma, and a trailing comment.
     fn owns_its_lines(&self, line_start: usize, span: Span, marker: &[u8]) -> bool {
@@ -2139,7 +2126,7 @@ impl<'l> Editor<'l> {
 
     /// Turn the node at `path` into a comment run: every line of its source
     /// span gains the line marker at that line's own indentation (past a
-    /// structural prefix, so a nested fig line keeps its depth). The node's
+    /// structural prefix, so a nested figl line keeps its depth). The node's
     /// own leading comment block stays above it, untouched.
     ///
     /// `CommentsUnsupported` for a dialect without a bare-prefix comment
@@ -3782,7 +3769,7 @@ impl<'l> Editor<'l> {
 
     /// Whether the mapping `node` is a table with no header line of its
     /// own — TOML's `a` made by `a.b = 1` alone, by `[a.b]` alone, or by
-    /// `a.b = 1` inside an inline table, and fig's `a` in `{a.b=1}` —
+    /// `a.b = 1` inside an inline table, and figl's `a` in `{a.b=1}` —
     /// and what holds it. `None` for any other node.
     fn headerless_holder<'a>(&self, parsed: &'a Document, node: Node<'a>) -> Option<Headerless<'a>> {
         if !self.is_section_format {
@@ -3803,7 +3790,7 @@ impl<'l> Editor<'l> {
             }
             if !self.written_by_parent(parsed, up) {
                 // A dotted table among the block lines of a format whose
-                // line prefix is structural (fig's) is left to
+                // line prefix is structural (figl's) is left to
                 // `insert_block_key`, which copies the bytes up to the
                 // first entry's key, key path and all, as that prefix.
                 if !parsed.is_section(&cur) || self.syntax().structural_indent {
@@ -4792,7 +4779,7 @@ impl<'l> Editor<'l> {
     /// A child reached through a header line of its own (`[a.b]` under
     /// `[a]`, a `[[x]]` element) sits outside the mapping's region, and an
     /// entry spliced after it would be silently reparented; a dotted child
-    /// or a fig header at the parent's depth is on the parent's lines and
+    /// or a figl header at the parent's depth is on the parent's lines and
     /// anchors the insert like any scalar.
     pub fn insert_block_key(&mut self, parsed: &Document, mapping: Node<'_>, key_text: &[u8], value_text: &[u8]) -> Result<()> {
         let mut maybe_last: Option<Node<'_>> = None;
@@ -4872,17 +4859,15 @@ impl<'l> Editor<'l> {
     // --- Whole-container structural editing (section formats) ---
     //
     // The ops for a format whose logical containers are SCATTERED through
-    // the source (TOML's `[table]` headers, fig's `>` marker runs and
+    // the source (TOML's `[table]` headers, figl's `>` marker runs and
     // re-entered headers, INI's reopened `[section]`): there is no single
     // `[min,max)` range to splice. What there is instead is a DERIVED region
     // set — `editor/regions.rs`'s `gather` — built from the one fact the
     // parser records that spans cannot carry: each section node's header
     // lines (`Document::regions_of`).
     //
-    // In Zig a format that is not a section format cannot instantiate these
-    // ops (a `@compileError`); here they answer `UnsupportedFormat`
-    // (`has_container_op`), which is what the C ABI turns the compile-time
-    // gate into.
+    // In a format that is not a section format these ops answer
+    // `UnsupportedFormat` (`has_container_op`).
 
     /// The section node at `path`, or `NotASection` — for a scalar, a flow
     /// container, the root, or a path that resolves to no section.
@@ -4910,10 +4895,10 @@ impl<'l> Editor<'l> {
         regions::extent_end(parsed, &self.source, node, self.syntax().comments)
     }
 
-    /// Whether this format has the whole-container op `op` (Zig's comptime
-    /// `hasContainerOp`): `insertContainer` and `appendContainerToSeq` by a
-    /// format declaring `section_header` (and its sequence form), every
-    /// other op by a section format. `op` is the Zig method name.
+    /// Whether this format has the whole-container op `op`: `insertContainer`
+    /// and `appendContainerToSeq` by a format declaring `section_header` (and
+    /// its sequence form), every other op by a section format. `op` is the
+    /// method's name in camelCase.
     pub fn has_container_op(&self, op: &str) -> bool {
         match op {
             "insertContainer" => self.has_section_header,
@@ -4940,9 +4925,7 @@ impl<'l> Editor<'l> {
         }
     }
 
-    /// The refusal for a whole-container op the format does not have —
-    /// Zig's `requireSectionFormat`/`requireHeaderSyntax`, a compile
-    /// error there.
+    /// The refusal for a whole-container op the format does not have.
     fn require_container_op(&self, op: &str) -> Result<()> {
         if self.has_container_op(op) { Ok(()) } else { Err(err!(UnsupportedFormat)) }
     }
@@ -4950,7 +4933,7 @@ impl<'l> Editor<'l> {
     /// Delete the whole container named by `path` — every scattered region
     /// of its subtree, leaving interleaved foreign content untouched. For
     /// TOML that is a table, array-of-tables, or single AoT element; for
-    /// fig a block container (a path may end in an index, deleting one
+    /// figl a block container (a path may end in an index, deleting one
     /// sequence element entire); for INI a `[section]`, reopened
     /// occurrences included. A scalar or flow-valued target is refused
     /// (`NotASection`): `delete_key`/`remove_seq_item` is the op for those.
@@ -5453,15 +5436,11 @@ impl<'l> Editor<'l> {
             return Ok(find_byte(source.get(from..last_end).unwrap_or(b""), b'\n').is_some());
         }
         let close = span.end.saturating_sub(1); // the '}' or ']'
-        // A block mapping the first-byte sniff reads as flow — its first
-        // key a flow collection (YAML's `? [a, b]`) — has its last member
-        // end at or past the span's last byte, so `last_end > close`. The
-        // Zig slices `source[last_end..close]` regardless; in the builds it
-        // ships (ReleaseSmall, the wasm the bindings load) that reversed
-        // slice is not checked and the scan runs on past the source until it
-        // meets a newline, so the mapping reads as multi-line: the entry is
-        // written on a line of its own, and `reads_back` then refuses it
-        // with `EditReadsBackWrong`.
+        // A block mapping the first-byte sniff reads as flow — its first key a
+        // flow collection (YAML's `? [a, b]`) — has its last member end at or
+        // past the span's last byte, so `last_end > close`. It counts as
+        // multi-line: the entry is written on a line of its own, and
+        // `reads_back` then refuses it with `EditReadsBackWrong`.
         match source.get(last_end..close) {
             Some(between) => Ok(find_byte(between, b'\n').is_some()),
             None => Ok(true),
@@ -5563,7 +5542,7 @@ impl<'l> Editor<'l> {
     /// is passed over, since what ends it says nothing of what ends the
     /// others: a nested rule in CSS needs nothing after its `}`. Otherwise
     /// an object whose entries are spelled with `flow_map_kv_sep` is joined
-    /// by `flow_map_entry_sep` (fig's `{a=1 b=2}`), and any other by
+    /// by `flow_map_entry_sep` (figl's `{a=1 b=2}`), and any other by
     /// `flow_entry_sep` and a space.
     fn flow_map_joint<'a>(&'a self, parsed: &Document, node: Node<'_>, kv: &[u8]) -> Result<Joint<'a>> {
         let source = &self.source[..];
@@ -6098,7 +6077,7 @@ fn strip_line_comment_marker(line: &[u8], marker: CommentDelimiter) -> &[u8] {
 ///
 /// The one place `comment_out` writes a marker and the one place `uncomment*`
 /// looks for it again, so the two are inverses by construction. The `*` of a
-/// fig sequence item is NOT skipped: it introduces the item, so it is part of
+/// figl sequence item is NOT skipped: it introduces the item, so it is part of
 /// what a comment-out has to hide.
 fn comment_column(source: &[u8], line_start: usize, structural: bool) -> usize {
     let mut i = first_non_space(source, line_start);
@@ -6272,7 +6251,7 @@ fn written_kv_sep<'s>(source: &'s [u8], parsed: &Document, member: Node<'_>) -> 
 /// The value of the entry `kv` when it is a table made by dotted keys,
 /// written by entries of its parent rather than by a value of its own: a
 /// section whose name is written on its parent's lines or in its braces
-/// (TOML's), or a mapping whose span begins where its key does (fig's
+/// (TOML's), or a mapping whose span begins where its key does (figl's
 /// `{a.b=1}`). `None` for any other entry.
 fn dotted_value<'a>(parsed: &'a Document, kv: Node<'_>) -> Option<Node<'a>> {
     let NodeKind::KeyValue(e) = kv.kind else { return None };
@@ -6302,7 +6281,7 @@ fn first_written_leaf<'a>(parsed: &'a Document, kv: Node<'a>) -> Node<'a> {
 
 /// Where the dotted table `table`'s name begins the entry at `at`: the last
 /// place it is written up to there, or its key's span for a parser that
-/// records no such place (fig's), which is right for the table's first
+/// records no such place (figl's), which is right for the table's first
 /// entry.
 fn dotted_entry_start(parsed: &Document, table: Node<'_>, at: usize) -> usize {
     let mut start: Option<usize> = None;
@@ -7112,10 +7091,10 @@ fn reindent_into(out: &mut Vec<u8>, value_text: &[u8], indent: &[u8]) {
 
 #[cfg(test)]
 mod tests {
-    //! The Zig tests of `src/editor.zig` all drive a concrete language and
-    //! live on as the languages' `tests/edits.json` fixtures. These drive
-    //! the engine through a tiny private line format (`key = value`, `#`
-    //! comments) to check the splice, the reparse net and the guards.
+    //! The languages' `tests/edits.json` fixtures drive the engine through
+    //! each concrete language. These drive it through a tiny private line
+    //! format (`key = value`, `#` comments) to check the splice, the reparse
+    //! net and the guards.
 
     use super::*;
     use crate::kit::ast::KeyValue;

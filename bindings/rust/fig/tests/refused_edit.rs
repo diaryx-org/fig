@@ -2,11 +2,9 @@
 //! once, naming the problem where fig knows it. An editor such as flower shows
 //! this text under the field the user typed in.
 //!
-//! The non-finite floats are the case that found it: a field typed `1e999999`
-//! or `nan` parses to an infinite or NaN `f64`, which TOML spells `inf`/`nan`,
-//! JSON5 `Infinity`/`NaN`, and JSON not at all. The splice used to carry YAML's
-//! `.inf` into every format, and the refusal read
-//! `failed to parse input: failed to parse input`.
+//! The non-finite floats are the easy case to hit: a field typed `1e999999` or
+//! `nan` parses to an infinite or NaN `f64`, which TOML spells `inf`/`nan`,
+//! JSON5 `Infinity`/`NaN`, and JSON not at all.
 
 mod common;
 
@@ -26,7 +24,7 @@ fn replace(input: &str, format: Format, value: Value) -> Result<String, fig::Err
     Ok(ed.source().unwrap().to_owned())
 }
 
-/// No piece of `message` follows itself: `a: a`, the shape the old refusal had.
+/// No piece of `message` follows itself, as in `a: a`.
 fn assert_said_once(message: &str) {
     if let Some((head, tail)) = message.split_once(": ") {
         assert!(!tail.starts_with(head), "doubled: {message:?}");

@@ -1,10 +1,6 @@
-//! Port of src/cli/actions.zig.
-//!
-//! The body of each CLI action — one function per `CliAction`, called from
+//! The body of each CLI action — one function per action, called from
 //! `main.rs`'s thin dispatch switch. Each function takes the stdout/stderr
-//! terminals and its own action's option struct (from `types.rs`); together
-//! they're exactly the free variables the original monolithic `main()`
-//! switch closed over.
+//! terminals and its own action's option struct (from `types.rs`).
 
 use std::borrow::Cow;
 
@@ -168,8 +164,8 @@ pub fn run_set(stderr_term: &mut Terminal, opts: &SetOptions) -> Result<()> {
     // (e.g. a path whose parent segment resolves to a scalar, which `set`
     // refuses rather than clobber) so a failed `set` leaves no bare seed
     // behind — matching how it leaves an existing file untouched on
-    // failure. A merely-missing parent map is no longer a failure: `set`
-    // auto-vivifies it (see `Editor.set`).
+    // failure. A merely-missing parent map is not a failure: `set`
+    // auto-vivifies it (see `Editor::set`).
     if let Err(err) = edit_ops::apply_to_file_as(&mut input, resolved, path, text, &value, &op) {
         drop(input);
         if created {
@@ -307,9 +303,8 @@ pub fn run_get(stdout_term: &mut Terminal, stderr_term: &mut Terminal, opts: &Ge
     let doc: Document = match parse_dispatch::parse_slice_as(from, &content, &mut reports) {
         Ok(d) => d,
         Err(e) => {
-            // A parse failure renders as a `file:line:col` teaching
-            // message (DESIGN.md: every diagnostic names the fix) and
-            // exits cleanly — no error-return trace for a user typo.
+            // A parse failure renders as a `file:line:col` teaching message
+            // (DESIGN.md: every diagnostic names the fix) and exits 1.
             reports.report_diagnostics(stderr_term, &content, &opts.file)?;
             return Err(e);
         }
@@ -401,10 +396,10 @@ pub fn run_get(stdout_term: &mut Terminal, stderr_term: &mut Terminal, opts: &Ge
             }
             stdout_term.write_all(&out)?;
         }
-        // A language prints through its vtable, after the lossy strips its
-        // declarations ask for. A scalar comes back as the fragment the
-        // editor would splice — the value as it stands alone, no newline —
-        // so `get` ends the line here.
+        // A language prints through its own printer, after the lossy strips
+        // its declarations ask for. A scalar comes back as the fragment the
+        // editor would splice — the value as it stands alone, no newline — so
+        // `get` ends the line here.
         Target::Language(e) => {
             let mut out = Vec::new();
             if let Err(x) = parse_dispatch::print_runtime(&mut out, e, &ast, node_id, &opts.serialize, opts.lossless) {

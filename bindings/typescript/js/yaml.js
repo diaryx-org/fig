@@ -1325,7 +1325,7 @@ class Parser {
       if (tag.s < n.span[0]) n.span[0] = tag.s;
       n.tag = tag.text;
       n.tag_span = [tag.s, tag.e];
-      // A `!!binary` scalar is a byte string, as the Zig YAML reads one:
+      // A `!!binary` scalar is a byte string, as the compiled YAML reads one:
       // its text, less the whitespace a block scalar wraps it in, when
       // that is base64.
       if (kind === "string" && n.ext_kind === undefined && coreTagName(this.tagDirectives, tag.text) === "binary") {
@@ -2311,9 +2311,9 @@ function parse(dialect, input) {
 const numberText = (raw) => N.text(raw, N.YAML_1_2);
 
 // Whether the plain form of `s` would read back as a number. The rule is
-// the compiled printer's, which asks Zig's `parseInt` and `parseFloat`:
-// they accept `_` separators, so `1_000` and `1__0` are quoted here even
-// though YAML 1.2 reads neither as a number.
+// the compiled printer's `looks_numeric`: `_` separators are accepted, so
+// `1_000` and `1__0` are quoted here even though YAML 1.2 reads neither as
+// a number.
 const ZIG_INT = /^[-+]?[0-9](?:[0-9_]*[0-9])?$/;
 const ZIG_FLOAT = /^[-+]?(?:[0-9](?:_?[0-9])*(?:\.(?:[0-9](?:_?[0-9])*)?)?|\.[0-9](?:_?[0-9])*)(?:[eE][-+]?[0-9](?:_?[0-9])*)?$/;
 const ZIG_HEX_FLOAT = /^[-+]?0[xX](?:[0-9a-fA-F](?:_?[0-9a-fA-F])*(?:\.(?:[0-9a-fA-F](?:_?[0-9a-fA-F])*)?)?|\.[0-9a-fA-F](?:_?[0-9a-fA-F])*)(?:[pP][-+]?[0-9](?:_?[0-9])*)?$/;
@@ -2391,8 +2391,8 @@ function blockScalarOk(s) {
 }
 
 // The core-schema name a tag spells under the document's `%TAG`
-// directives (`!!binary` → "binary"), or null for any other tag: the Zig
-// kit's `yaml_schema.coreTagName`.
+// directives (`!!binary` → "binary"), or null for any other tag: the
+// Rust kit's `yaml_schema::core_tag_name`.
 function coreTagName(directives, tag) {
   const core = "tag:yaml.org,2002:";
   if (tag.length >= 3 && tag.startsWith("!<") && tag.endsWith(">")) {
@@ -2802,7 +2802,7 @@ function print(_dialect, t, options) {
 // ── streams ───────────────────────────────────────────────────────────────
 //
 // A `---`/`...` stream's documents, each one's byte range to be parsed on its
-// own: the compiled format's `stream.zig`, line for line. A range includes a
+// own: the compiled format's `stream.rs`, line for line. A range includes a
 // leading `---` line (the parser consumes it) and excludes a trailing `...`;
 // directives before a `---` belong to the document it opens; a bare segment
 // with nothing but blanks and comments is no document; an empty stream is one.
@@ -2889,8 +2889,8 @@ const language = {
     empty_seq_literal: "[]",
     single_line_block_mapping: true,
   },
-  // The extensions the Zig language claims. The 1.1 dialect differs only
-  // in how a plain scalar resolves; the Zig language registers it as the
+  // The extensions the compiled language claims. The 1.1 dialect differs only
+  // in how a plain scalar resolves; the compiled language registers it as the
   // `--spec` row `yaml-1.1`, and here it is a second dialect by that name,
   // reached by name.
   dialects: [

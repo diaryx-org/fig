@@ -1,13 +1,11 @@
-//! Differential check of the YAML port against the Zig implementation.
+//! Prints what the YAML language makes of a file.
 //!
 //!     check_yaml [--1.1] print <file>        the reprint, or the error name (exit 1)
 //!     check_yaml [--1.1] dump <file>...      each file's parse table, row by row
 //!     check_yaml split <file>                the stream's documents: `start end explicit`
-//!     check_yaml replay <width> <dump>       rebuild each table another language's Zig
-//!                                            parser wrote (a Zig `xdump`), print as YAML
+//!     check_yaml replay <width> <dump>       rebuild each table a dump holds, print as YAML
 //!
-//! `print` matches `fig fmt --dry-run -i yaml <file>`; `dump` matches a Zig
-//! program that writes the table the Zig parser fills, field for field.
+//! `print` matches `fig fmt --dry-run -i yaml <file>`.
 
 use std::io::Write;
 use std::sync::Arc;
@@ -126,8 +124,11 @@ fn unescape(tok: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// Rebuild the tables a Zig `xdump` wrote and print each as YAML, in the
-/// same `== path` / `--print` / `--end` frame.
+/// Rebuild the tables `dump` holds and print each as YAML, in the same
+/// `== path` / `--print` / `--end` frame. Its lines are space-separated:
+/// `row KIND FLAGS PARENT START END TEXT`, `anchor NODE NAME`,
+/// `tag NODE RESOLVED AGREES TEXT`, `comment NODE SLOT STYLE TEXT` and
+/// `directive HANDLE PREFIX`, a text quoted with `\xHH` escapes or `-`.
 fn replay(out: &mut Vec<u8>, width: u16, dump: &str) {
     let mut lines = dump.lines().peekable();
     while let Some(line) = lines.next() {
@@ -174,7 +175,7 @@ fn replay(out: &mut Vec<u8>, width: u16, dump: &str) {
                     t.directives.push(table::Directive { handle, prefix });
                 }
                 "--print" => {
-                    // Skip Zig's print, up to its `--end`.
+                    // Skip the dump's own print, up to its `--end`.
                     for l in lines.by_ref() {
                         if l == "--end" || l.starts_with("print error") {
                             break;

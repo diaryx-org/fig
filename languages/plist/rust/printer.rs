@@ -1,5 +1,3 @@
-//! Port of languages/plist/src/printer.zig.
-//!
 //! plist printer: renders a fig AST as an XML property list — the documented
 //! inverse of the reader (`parser.rs`). Read that file's header first; this
 //! one mirrors its data model exactly, in reverse:
@@ -13,9 +11,7 @@
 //!     (`ExtKind::PlistDate`/`Data`, whatever wrote it); any OTHER extended
 //!     kind reaching here from a foreign AST (a TOML datetime, a ZON
 //!     enum/char literal, a JSON5 non-finite float) has no dedicated plist
-//!     primitive and degrades to a plain `<string>` of its text — the same
-//!     blanket treatment XML's printer gives every scalar type it has no
-//!     primitive for.
+//!     primitive and degrades to a plain `<string>` of its text.
 //!   * `null` has no plist type at all — `NullUnsupported` (same convention
 //!     as TOML).
 //!   * A YAML `*alias` reaching here is `UnresolvedAlias` (materialize

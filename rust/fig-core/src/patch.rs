@@ -1,5 +1,3 @@
-//! Port of src/patch.zig.
-//!
 //! Structure-aware patching: merge one document into another, in place.
 //!
 //! A patch is an ordinary document. `apply_to` walks it against the target and
@@ -42,7 +40,8 @@
 //!
 //! "null" is in the mapping row because a bare `key:` (and an empty document's
 //! root) is a container waiting to exist, which the editor's `set` promotes —
-//! the same distinction `Editor.blockedByEmptyNode` draws for its own vivify.
+//! the same distinction the editor's `blocked_by_empty_node` draws for its own
+//! vivify.
 //!
 //! What this deliberately refuses rather than guesses at:
 //!
@@ -88,7 +87,7 @@ pub enum SeqStrategy {
 }
 
 impl SeqStrategy {
-    /// `std.meta.stringToEnum`: the member's Zig name.
+    /// The strategy the CLI spells `s`, or `None`.
     pub fn from_name(s: &str) -> Option<SeqStrategy> {
         match s {
             "replace" => Some(SeqStrategy::Replace),
@@ -118,7 +117,7 @@ pub enum CommentStrategy {
 }
 
 impl CommentStrategy {
-    /// `std.meta.stringToEnum`: the member's Zig name.
+    /// The strategy the CLI spells `s`, or `None`.
     pub fn from_name(s: &str) -> Option<CommentStrategy> {
         match s {
             "ours" => Some(CommentStrategy::Ours),
@@ -128,7 +127,7 @@ impl CommentStrategy {
         }
     }
 
-    /// `@tagName`.
+    /// The name `from_name` reads.
     pub fn name(self) -> &'static str {
         match self {
             CommentStrategy::Ours => "ours",
@@ -183,8 +182,7 @@ impl Stats {
 /// from the parent sequence.
 pub type Deletion<'a> = &'a [PathSegment<'a>];
 
-/// What patch subtrees are rendered as: a registered language's entry,
-/// whose printer is reached through its vtable.
+/// What patch subtrees are rendered as: a registered language's entry.
 pub type Target = serialize::Target;
 
 /// Merge `patch`'s subtree at `from` into the document `editor` holds, landing
@@ -268,8 +266,8 @@ struct TargetNode {
 
 impl Walker<'_, '_, '_> {
     /// The target's value at the current path, or `None` when the path does
-    /// not resolve. Never held across a splice: the `Document` it comes from
-    /// is freed and rebuilt by every `replace_at_span`.
+    /// not resolve. Never held across a splice: every `replace_at_span`
+    /// rebuilds the `Document` it comes from.
     fn target_value(&self) -> Result<Option<TargetNode>> {
         let parsed = self.editor.get_parsed()?;
         let path = borrow(&self.path);

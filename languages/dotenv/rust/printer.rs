@@ -1,5 +1,3 @@
-//! Port of languages/dotenv/src/printer.zig.
-//!
 //! dotenv printer: renders a fig AST as canonical `.env`.
 //!
 //! Flat only: every root entry prints as `KEY=value`; a nested
@@ -22,7 +20,7 @@ use fig_kit::err;
 use fig_kit::ast::{Comment, NodeId, NodeKind, SerializeOptions, AST};
 use fig_kit::Result;
 
-/// `Error`: the names the printer returns.
+/// The names the printer returns.
 pub const ERRORS: &[&str] = &["NullUnsupported", "NonStringKey", "InvalidKey", "UnsupportedValue", "UnresolvedAlias"];
 
 struct Ctx<'o> {
@@ -80,7 +78,7 @@ pub fn print(out: &mut Vec<u8>, ast: &AST, options: &SerializeOptions) -> Result
     print_from(out, ast, ast.root, options)
 }
 
-/// `print` with `root` as the document's root (Zig's `fragment.root = id`).
+/// `print` with `root` as the document's root.
 fn print_from(out: &mut Vec<u8>, ast: &AST, root: NodeId, options: &SerializeOptions) -> Result<()> {
     match ast.node(root).kind {
         NodeKind::Mapping(first) => {
@@ -195,7 +193,7 @@ fn needs_quoting(value: &[u8]) -> bool {
     value.iter().any(|&c| c == b'\n' || c == b'\r' || c == b'"' || c == b'\\' || c == b'#')
 }
 
-/// Zig's `std.mem.trim(u8, s, " \t")`.
+/// `s` without spaces and tabs at either end.
 fn trim_ws(s: &[u8]) -> &[u8] {
     let mut a = 0;
     let mut b = s.len();

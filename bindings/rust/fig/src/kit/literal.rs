@@ -1,6 +1,6 @@
-//! What a bare token means when nothing else says: fig-kit's port of the Zig kit's
-//! `literal.zig`, the rule fig's editor classifies a caller's value by and
-//! figl reads its bare tokens by.
+//! What a bare token means when nothing else says, by fig-kit's `literal`: the
+//! rule fig's editor classifies a caller's value by and figl reads its bare
+//! tokens by.
 //!
 //! The rule is literal-else-string: `null`, `true` and `false` (lowercase
 //! only), a number, a datetime, and otherwise the text as a string. A

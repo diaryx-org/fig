@@ -1,4 +1,4 @@
-//! Port of kit/src/number.zig: number-lexeme rendering shared by the printers.
+//! Number-lexeme rendering shared by the printers.
 //!
 //! A number's `raw` is the source lexeme — the payload IS the value (`ast`) —
 //! so a printer's instinct is to write it back verbatim. That is only correct
@@ -15,7 +15,7 @@
 //! them its own way (`inf` in TOML and ZON, `.inf` in YAML, `Infinity` in
 //! JSON5), a `raw` carries whichever spelling its source used, and decimal has
 //! none. So `non_finite` reads any of them, and `write` respells one in the
-//! target's own words — or refuses with `error.NonFiniteNumber` when the target
+//! target's own words — or refuses with `NonFiniteNumber` when the target
 //! has no words for it (strict JSON).
 //!
 //! Nothing here formats a float: every spelling is the source's own digits,
@@ -46,7 +46,7 @@ pub struct Spelling {
 }
 
 impl Spelling {
-    /// Every field false (Zig's `.{}`), usable in a `const`.
+    /// Every field false, usable in a `const`.
     pub const NONE: Spelling = Spelling {
         hex: false,
         octal: false,
@@ -61,7 +61,7 @@ impl Spelling {
 
 /// A `Spelling` as `FIG_SPELL_*` bits: hex, octal, binary, underscores, a
 /// leading zero, a bare dot, a leading plus, from the lowest. No bit spells
-/// the non-finite names. From kit/src/rules.zig.
+/// the non-finite names.
 pub fn spelling(bits: u32) -> Spelling {
     Spelling {
         hex: bits & 1 != 0,
@@ -78,12 +78,11 @@ pub fn spelling(bits: u32) -> Spelling {
 /// How much longer than its input `write_canonical`'s answer can be: a
 /// canonical number is its input less what it drops, plus a padded `0`
 /// before a bare dot and after one, or a radix integer's decimal, which
-/// this module bounds at 512 digits. `FIG_KIT_ANSWER_ROOM`, from
-/// kit/src/rules.zig.
+/// this module bounds at 512 digits. `fig.h`'s `FIG_KIT_ANSWER_ROOM`.
 pub const ANSWER_ROOM: usize = 520;
 
 /// A non-finite float, whatever its source spelling. The discriminants are
-/// what `fig_kit_number_non_finite` answers (kit/src/rules.zig).
+/// what `fig_kit_number_non_finite` answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum NonFinite {
@@ -131,11 +130,11 @@ pub const JSON5: Spelling = Spelling {
 /// a bare dot. No `0b` and no `_` — 1.2 resolves both to a *string*.
 ///
 /// 1.1's extra spellings (`0b`, `_`, base-60) are deliberately NOT claimed: the
-/// YAML printer has no version parameter, so it targets the default type
-/// (`yaml.zig`: `default_type = .v1_2_2`). `leading_zero` IS claimed because
-/// 1.2 reads `0755` as decimal 755 — note 1.1 would read it as octal 493, an
-/// ambiguity the AST cannot represent (the parser stores the lexeme and leaves
-/// resolution to the consumer), so it is left alone rather than guessed at.
+/// YAML printer has no version parameter, so it targets the default dialect,
+/// 1.2.2. `leading_zero` IS claimed because 1.2 reads `0755` as decimal 755 —
+/// note 1.1 would read it as octal 493, an ambiguity the AST cannot represent
+/// (the parser stores the lexeme and leaves resolution to the consumer), so it
+/// is left alone rather than guessed at.
 pub const YAML_1_2: Spelling = Spelling {
     hex: true,
     octal: true,
@@ -209,7 +208,7 @@ pub fn spellable(raw: &[u8], s: Spelling) -> bool {
 
 /// Write `raw` verbatim when a format spelling `s` reads it back unchanged,
 /// else canonicalized to decimal. A non-finite `raw` is respelled in `s`'s own
-/// words, and is `error.NonFiniteNumber` when `s` has none.
+/// words, and is `NonFiniteNumber` when `s` has none.
 ///
 /// Errors: `NonFiniteNumber`.
 pub fn write(writer: &mut Vec<u8>, raw: &[u8], s: Spelling) -> Result<()> {
@@ -325,12 +324,12 @@ pub enum LeadingZero {
 pub struct Lexeme<'a> {
     pub raw: &'a [u8],
     pub float: bool,
-    /// Zig's default is `.unknown`.
+    /// `Unknown` from `new`.
     pub leading_zero: LeadingZero,
 }
 
 impl<'a> Lexeme<'a> {
-    /// A lexeme whose `leading_zero` is `Unknown`, Zig's default.
+    /// A lexeme whose `leading_zero` is `Unknown`.
     pub fn new(raw: &'a [u8], float: bool) -> Lexeme<'a> {
         Lexeme { raw, float, leading_zero: LeadingZero::Unknown }
     }
@@ -520,7 +519,7 @@ fn radix_prefix(s: &[u8]) -> Option<u8> {
     None
 }
 
-/// `std.mem.indexOfAny`: the first index in `s` of any byte of `set`.
+/// The first index in `s` of any byte of `set`.
 fn index_of_any(s: &[u8], set: &[u8]) -> Option<usize> {
     s.iter().position(|c| set.contains(c))
 }
@@ -688,7 +687,6 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&got), want);
     }
 
-    /// Zig's test "writeCanonical".
     #[test]
     fn write_canonical_cases() {
         // Radix -> decimal, separators dropped.
@@ -749,7 +747,7 @@ mod tests {
         assert!(out.iter().all(u8::is_ascii_digit));
     }
 
-    /// kit/src/rules.zig's test: the canonical spelling fits in `ANSWER_ROOM`.
+    /// The canonical spelling fits in `ANSWER_ROOM`.
     #[test]
     fn canonical_fits_in_answer_room() {
         let mut raw = b"0x".to_vec();

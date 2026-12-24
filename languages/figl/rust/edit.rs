@@ -1,5 +1,3 @@
-//! Port of languages/figl/src/edit.zig.
-//!
 //! fig-specific editing helpers for the editor over figl.
 //!
 //! The generic span-splice engine lives in the editor; this module holds the
@@ -15,8 +13,8 @@
 //! recomputing depth/indentation from scratch. See DESIGN.md's "Depth is a
 //! correctness risk" and "prefix-count depth" for why this is safe.
 //!
-//! ## Whole-container structural ops (`deleteContainer`/`moveContainer`/
-//! `reorderContainers`)
+//! ## Whole-container structural ops (`delete_container`/
+//! `move_container`/`reorder_containers`)
 //!
 //! Nothing of these lives here: they are the generic editor ops, over the
 //! derived region set built from `Document::regions_of`. What fig contributes
@@ -26,7 +24,7 @@
 //! the line that CREATED it, so those later lines are in no child's span and
 //! are exactly what the table exists to carry.
 //!
-//! The same table is why `deleteKey`, `moveKey` and `reorderKeys` refuse a
+//! The same table is why `delete_key`, `move_key` and `reorder_keys` refuse a
 //! block-container-valued entry (`CannotDeleteSection`, `CannotMoveSection`,
 //! `CannotReorderSections` — the engine's one section rule, spelled per
 //! `Syntax::section_noun`): such a container may be scattered, and a line
@@ -34,8 +32,8 @@
 //!
 //! ## Scope (documented, not silent)
 //!
-//! `replaceValAtPath` overwriting a re-entered/scattered container's entire
-//! value in ONE splice still carries a narrow gap (it replaces the node's
+//! `replace_val_at_path` overwriting a re-entered/scattered container's entire
+//! value in ONE splice carries a narrow gap (it replaces the node's
 //! widened span, which is not region-aware); the reparse-rollback net keeps
 //! it safe. A delete whose removal leaves an ANCESTOR header childless leaves
 //! it `key = {}`, as an emptied list is left `key = []`; the cascade is
@@ -50,7 +48,7 @@ use fig_kit::manifest::RenderRequest;
 use fig_kit::Result;
 
 // ============================================================================
-// render_tail — what follows a key (the fig `renderTail` renderer)
+// render_tail — what follows a key
 // ============================================================================
 
 /// If `value_text` is a fig BLOCK-container fragment — a section body (`a = 1`

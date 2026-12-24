@@ -1,7 +1,6 @@
-//! The language as a WebAssembly module of its own
-//! (`kit/src/wasm_language.zig`): the exports the TypeScript binding drives
-//! (`bindings/typescript/src/native.ts`) to register it into fig's module
-//! and to parse and print through it.
+//! The language as a WebAssembly module of its own: the exports the TypeScript
+//! binding drives (`bindings/typescript/src/native.ts`) to register it into
+//! fig's module and to parse and print through it.
 //!
 //! The two modules do not share memory. A parse writes its table here
 //! (`fig_lang_parse`), and the binding copies the table's lists into the

@@ -15,8 +15,8 @@
 //! ```
 //!
 //! It needs the crate's `helper` feature: `cargo build --features helper
-//! --example tinykv_helper`. `zig build check` builds and runs it that way
-//! (`tools/cli-lang-check.sh`).
+//! --example tinykv_helper`. `tools/cli-lang-check.sh` builds and runs it
+//! that way.
 //! An argument renames it — `tinykv_helper plist` serves the same language
 //! as `plist`, which is how that script stands one in for a format the CLI
 //! compiled out.

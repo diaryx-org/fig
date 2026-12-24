@@ -1,5 +1,3 @@
-//! Port of src/lossless.zig.
-//!
 //! Lossless cross-format conversion via a reserved "$fig" envelope.
 //!
 //! Converting between formats normally degrades any value the target format has
@@ -458,7 +456,7 @@ impl Rows {
     }
 }
 
-/// What `copy_seq`/`copy_map` need of a pass (Zig's `anytype` duck typing).
+/// What `copy_seq`/`copy_map` need of a pass.
 trait Copier<'a> {
     fn src(&self) -> &'a AST;
     fn out(&mut self) -> &mut Rows;
@@ -734,12 +732,9 @@ mod tests {
         NodeKind::Extended(Extended { kind: k, text: b"" })
     }
 
-    // The envelope table as it was written before the formats declared it, pinned
-    // against the declarations that replaced it. `needsEnvelope` used to be a
-    // hand-written switch over `enum { json, yaml, toml, zon }` × kind; the four
-    // `caps.lossless` declarations are now the only source, so this is the one
-    // place that still states the OLD answers — a declaration that drifts from
-    // them fails here, not in a round-trip that quietly changed shape.
+    // The envelope table, stated apart from the four `caps.lossless`
+    // declarations it is pinned against: a declaration that drifts from it
+    // fails here, not in a round-trip that quietly changes shape.
     #[test]
     fn declared_native_kinds_reproduce_the_pre_declaration_envelope_table() {
         let (Some(json_native), Some(yaml_native), Some(toml_native), Some(zon_native)) =
@@ -795,9 +790,9 @@ mod tests {
         }
     }
 
-    // `targetFor` used to answer `.json` for the three JSON dialects, `.yaml`,
-    // `.toml`, `.zon` for their own, and null for the other formats. Pinned by
-    // name against what each language registers.
+    // The three JSON dialects encode as `json`, `yaml`, `toml` and `zon` as
+    // their own, and the other formats not at all. Pinned by name against what
+    // each language registers.
     #[test]
     fn native_for_reproduces_the_pre_declaration_target_for_table() {
         let json_native = native("json");

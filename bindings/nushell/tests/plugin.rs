@@ -61,10 +61,9 @@ m = { a = 1 }' | from figl"#,
     assert_eq!(field(&value, "m").as_record().unwrap().len(), 1);
 }
 
-/// The failure that ruled out routing through TOML: TOML has no null, so
-/// `fig get -o toml` drops the *key* along with the value. `figl/homebrew.figl`
-/// and `figl/release-binaries.figl` in this repo both hit it on
-/// `on.workflow_dispatch`. Reading the tree directly, the key survives with a
+/// Why the plugin does not route through TOML: TOML has no null, so
+/// `fig get -o toml` drops the *key* along with the value, as it would
+/// `on.workflow_dispatch` in this repo's `figl/homebrew.figl`. Reading the tree directly, the key survives with a
 /// `nothing` in it.
 #[test]
 fn null_survives_as_nothing() {

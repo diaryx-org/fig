@@ -1,8 +1,7 @@
 //! Java `.properties` for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! printer and editing rules for the language, in pure Rust, registered with
+//! fig's core, which carries no language until a crate like this one registers
+//! it. Typed values go to and from it as they do with `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_properties::from_str(input)?;
@@ -19,10 +18,6 @@
 //! crate is the language alone, on `fig-kit`: [`LANGUAGE`] and its modules,
 //! with no `fig` binding, for a program that registers it with `fig-core`
 //! itself, as fig's CLI does.
-//!
-//! # The language
-//!
-//! Port of languages/properties/src/properties.zig.
 
 pub mod tokenizer;
 pub mod parser;
@@ -46,7 +41,7 @@ pub enum Type {
 }
 
 impl Type {
-    /// The `Dialect` ordinal this is (Zig's enum order).
+    /// The `Dialect` ordinal this is.
     pub fn dialect(self) -> Dialect {
         self as Dialect
     }
@@ -60,7 +55,7 @@ impl Type {
     }
 }
 
-/// The Java `.properties` language (Zig's `properties.Language`).
+/// The Java `.properties` language.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Properties;
 
@@ -155,8 +150,8 @@ impl Language for Properties {
         Ok(())
     }
 
-    /// The dialect's document printer (`kit/contract.zig`'s `printWith`:
-    /// `.properties` has no splice or fragment printer).
+    /// The dialect's document printer, for a splice too: `.properties` has no
+    /// splice or fragment printer.
     fn print(&self, dialect: Dialect, ast: &AST, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         type_of(dialect)?;
         printer::print(out, ast, options)

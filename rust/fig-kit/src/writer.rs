@@ -1,12 +1,9 @@
-//! Port of kit/src/writer.zig.
-//!
 //! A printer's output, which knows the options it was given: `nl` and
 //! `indent` write nothing when `pretty` is off, and a level of indentation
 //! is `indent_width` spaces; `comments` writes a node's comments as whole
 //! lines after a leader. The writer every kit has — the JavaScript kit's
-//! `Writer`, Rust's `fig::kit::print::Writer` — over a byte buffer (Zig's is
-//! over a `std.Io.Writer`; a `Vec` cannot fail, so nothing here returns an
-//! error).
+//! `Writer`, Rust's `fig::kit::print::Writer` — over a byte buffer. A `Vec`
+//! cannot fail, so nothing here returns an error.
 
 use super::ast::Comment;
 
@@ -72,7 +69,7 @@ impl<'a> Writer<'a> {
     }
 }
 
-/// `std.mem.trim(u8, s, " \t")`.
+/// `s` without spaces and tabs at either end.
 fn trim_hs(s: &[u8]) -> &[u8] {
     let is_hs = |c: &u8| *c == b' ' || *c == b'\t';
     let start = s.iter().position(|c| !is_hs(c)).unwrap_or(s.len());

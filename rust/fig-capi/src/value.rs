@@ -25,7 +25,7 @@ unsafe fn handle<'a>(value: *mut FigValue) -> Option<&'a mut FigValue> {
     unsafe { value.as_mut() }
 }
 
-/// `emitNode`: a builder call's id through `out_id`.
+/// A builder call's id through `out_id`.
 ///
 /// # Safety
 ///

@@ -1,5 +1,3 @@
-//! Port of languages/properties/src/printer.zig.
-//!
 //! `.properties` printer: renders a fig AST as canonical Java `.properties`.
 //!
 //! Flat only, like dotenv: every root entry prints as `key=value`; a nested
@@ -21,7 +19,7 @@ use fig_kit::err;
 use fig_kit::ast::{Comment, NodeId, NodeKind, SerializeOptions, AST};
 use fig_kit::Result;
 
-/// `Error`: the names the printer returns.
+/// The names the printer returns.
 pub const ERRORS: &[&str] = &["NullUnsupported", "NonStringKey", "UnsupportedValue", "UnresolvedAlias"];
 
 struct Ctx<'o> {
@@ -70,7 +68,7 @@ pub fn print(out: &mut Vec<u8>, ast: &AST, options: &SerializeOptions) -> Result
     print_from(out, ast, ast.root, options)
 }
 
-/// `print` with `root` as the document's root (Zig's `fragment.root = id`).
+/// `print` with `root` as the document's root.
 fn print_from(out: &mut Vec<u8>, ast: &AST, root: NodeId, options: &SerializeOptions) -> Result<()> {
     match ast.node(root).kind {
         NodeKind::Mapping(first) => {
@@ -125,7 +123,7 @@ fn write_escaped_byte(w: &mut Vec<u8>, c: u8) {
     }
 }
 
-#[allow(clippy::if_same_then_else)] // the Zig's two escaping cases, kept apart
+#[allow(clippy::if_same_then_else)] // the two escaping cases, kept apart
 fn write_key(w: &mut Vec<u8>, ast: &AST, key_id: NodeId) -> Result<()> {
     let name = match ast.node(key_id).kind {
         NodeKind::String(s) => s,
@@ -173,7 +171,7 @@ fn write_value_text(w: &mut Vec<u8>, value: &[u8]) {
     }
 }
 
-/// Zig's `std.mem.trim(u8, s, " \t")`.
+/// `s` without spaces and tabs at either end.
 fn trim_ws(s: &[u8]) -> &[u8] {
     let mut a = 0;
     let mut b = s.len();

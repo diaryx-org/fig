@@ -11,8 +11,7 @@
 //! `vendor-check` verifies that every path the copy reads from or writes into
 //! still exists, copying nothing. `ship ci` runs it, because the copy
 //! itself only ever runs at publish time: renaming a file out from under this
-//! list is invisible until a release workflow dies on it, which is exactly how
-//! `fig.md` -> `README.md` once reached CI.
+//! list is otherwise invisible until a release workflow dies on it.
 
 use std::path::Path;
 

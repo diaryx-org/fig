@@ -1,5 +1,3 @@
-//! Port of src/cli/reformat.zig.
-//!
 //! The `fmt` and `convert` actions' cores: parse a slice under one format and
 //! re-emit it, either in the same format (`reformat_slice`) or a different one
 //! (`convert_slice`), sharing `get`'s parse-error/authoring-warning reporting
@@ -118,7 +116,7 @@ pub fn convert_slice(
 }
 
 /// Print `ast` whole as `target`: the oracle form as it stands, a language
-/// through its vtable after the lossy strips its declarations ask for
+/// through its own printer after the lossy strips its declarations ask for
 /// (`parse_dispatch::print_runtime`). A refusal is reported and exits.
 fn print_to(term: &mut Terminal, target: &Target, ast: &AST, serialize: &SerializeOptions, lossless: bool) -> Result<Vec<u8>> {
     let mut out = Vec::new();

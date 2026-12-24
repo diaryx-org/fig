@@ -1,4 +1,4 @@
-// The languages compiled from fig's own Zig, each a WebAssembly module of
+// The languages compiled from fig's own Rust, each a WebAssembly module of
 // its own (`@diaryx/fig-<name>`, `src/native.ts`): registered, they
 // parse and print through their module with the node table crossing as
 // its rows, and describe, render and split over the helper wire.

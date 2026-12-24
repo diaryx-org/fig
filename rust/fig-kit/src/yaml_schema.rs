@@ -1,5 +1,3 @@
-//! Port of kit/src/yaml_schema.zig.
-//!
 //! The YAML core schema's reading of a plain scalar and a tag: which scalars
 //! are numbers under 1.2.2 and under 1.1, and which tags name a core type.
 //! Pure functions of a lexeme. The YAML language resolves its tags with

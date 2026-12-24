@@ -1,8 +1,7 @@
 //! The Apple XML property list for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! printer and editing rules for the language, in pure Rust, registered with
+//! fig's core, which carries no language until a crate like this one registers
+//! it. Typed values go to and from it as they do with `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_plist::from_str(input)?;
@@ -22,8 +21,6 @@
 //!
 //! # The language
 //!
-//! Port of languages/plist/src/plist.zig.
-//!
 //! plist reads into the shared AST (so plist converts *into* JSON/YAML/TOML/
 //! ZON/…) and writes back out via `printer` — the documented inverse mapping
 //! described in `parser.rs`'s header (a `dict` is a real mapping, an `array`
@@ -32,11 +29,8 @@
 //! format. It also HAS an in-place (span-splicing) editor via `edit.rs`, so
 //! `fig replace`/`rename`/`set`/`insert`/`delete`/`comment` work on a
 //! `.plist`; unlike the line-oriented formats it renders typed value
-//! elements (fig `sniffBare` typing) and uses `<!-- -->` comments. The
-//! generic XML format (`.xml`) still has none — a document syntax whose
-//! ambiguous edit surface (attributes vs text vs mixed content) is a
-//! separate, deferred effort; plist works because its DTD gives every
-//! element a fixed, unambiguous typed meaning.
+//! elements (fig `sniff_bare` typing) and uses `<!-- -->` comments. Its DTD
+//! gives every element a fixed, unambiguous typed meaning.
 
 pub mod parser;
 pub mod printer;
@@ -50,11 +44,11 @@ use fig_kit::language::{
 use fig_kit::table::Table;
 use fig_kit::Result;
 
-/// The plist dialects (Zig's `Type`).
+/// The plist dialects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Type {
     /// Apple's XML property list — `<plist><dict>...</dict></plist>`, the
-    /// only variant this reader/printer supports so far. Old-style ASCII
+    /// only variant this reader/printer supports. Old-style ASCII
     /// (NeXTSTEP/OpenStep `{ key = value; }`) and binary plist (`bplist00…`)
     /// are separate, larger efforts (a different grammar, and for binary, a
     /// wholly different byte-level format) — see `parser.rs`'s module doc.
@@ -71,7 +65,7 @@ impl Type {
     }
 }
 
-/// The plist language (Zig's `Language`).
+/// The plist language.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Plist;
 
@@ -91,8 +85,8 @@ const DIALECTS: &[DialectInfo] = &[DialectInfo {
         comments: PrintsComments::Never,
         ..Prints::new(NativeKinds { plist_date: true, data: true, ..NativeKinds::NONE })
     }),
-    // A bare `<dict>` IS a document this parser accepts (see its `detect`
-    // probe), so `fig set` on a nonexistent `.plist` can create one.
+    // A bare `<dict>` IS a document this parser accepts, so `fig set` on a
+    // nonexistent `.plist` can create one.
     ..DialectInfo::new("plist", SpliceStyle::Raw, Some(b"<dict>\n</dict>\n"))
 }];
 
@@ -187,7 +181,7 @@ impl Language for Plist {
     // ELEMENTS (`<key>k</key>` then the value element) on two lines rather
     // than a `key<sep>value` line. The logic lives in `edit.rs`.
 
-    /// A CLI value string rendered into a typed element: fig `sniffBare`
+    /// A CLI value string rendered into a typed element: fig `sniff_bare`
     /// typing, or spliced verbatim when it already looks like `<…>`. The
     /// engine passes every value it splices through this.
     fn render_value(&self, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {

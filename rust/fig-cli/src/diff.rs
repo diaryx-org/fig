@@ -1,5 +1,3 @@
-//! Port of src/cli/diff.zig.
-//!
 //! Unified diff — a CLI-only line diff between two versions of the same text,
 //! rendered `diff -u` style. Used by `fig fmt --diff` to show what reformatting
 //! would change instead of dumping the whole reformatted file (`--dry-run`).

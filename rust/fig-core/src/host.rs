@@ -1,18 +1,16 @@
-//! Port of src/contract/host.zig: a runtime language whose functions live in
-//! the wasm module's host. The language is `crate::wire`'s — the helper
-//! wire, JSON-RPC 2.0 by the line — over a transport whose one call is a
-//! wasm import, `fig_host.call`, answered by the same `handle` a helper
-//! process runs over stdin and stdout.
+//! A runtime language whose functions live in the wasm module's host. The
+//! language is `crate::wire`'s — the helper wire, JSON-RPC 2.0 by the line —
+//! over a transport whose one call is a wasm import, `fig_host.call`, answered
+//! by the same `handle` a helper process runs over stdin and stdout.
 //!
 //! Two modules register this way. The reactor the TypeScript binding loads
-//! registers a language when the binding asks (`wasm_host.zig`'s
-//! `fig_host_language_register`); the CLI built for WASI registers one when
-//! it meets a format it did not compile in and its host has a language by
-//! that name (`cli/host_languages.zig`). Each declares the import itself —
-//! an `extern` is a symbol of the module that references it — and hands it
-//! here, wrapped in a safe function of the shape `Call` (the wrapper reads
-//! the host's bytes and frees them, which in Zig is this module's
-//! `std.heap.wasm_allocator`).
+//! registers a language when the binding asks (`fig_host_language_register` in
+//! `rust/fig-capi/src/wasm.rs`); the CLI built for WASI registers one when it
+//! meets a format it did not compile in and its host has a language by that
+//! name (`rust/fig-cli/src/host_languages.rs`). Each declares the import
+//! itself — an `extern` is a symbol of the module that references it — and
+//! hands it here, wrapped in a safe function of the shape `Call` (the wrapper
+//! reads the host's bytes and frees them).
 //!
 //! # Public API
 //!
@@ -23,8 +21,8 @@
 //! pub fn register(call: Call, lang: u32) -> Result<i32>;                       // into registry::global()
 //! pub fn register_native(call: Call, parse: Parse, print: Print, lang: u32) -> Result<i32>;
 //! pub fn register_in(registry: &Registry, call: Call, parse: Option<Parse>, print: Option<Print>, lang: u32) -> Result<i32>;
-//! // Errors (RegisterError): Refused (`registry::last_refusal` says why),
-//! // Malformed, RegistryFull.
+//! // Errors (REGISTER_ERRORS): Refused (`registry::last_refusal` says why),
+//! // Malformed, RegistryFull, OutOfMemory.
 //! ```
 
 use crate::err;
@@ -39,9 +37,10 @@ use crate::Result;
 /// response.
 pub type Call = fn(lang: u32, request: &[u8]) -> Option<Vec<u8>>;
 
-/// A language in a WebAssembly module of its own (`kit/wasm_language.zig`):
-/// the host parses `input` in `dialect` there and writes the table into
-/// `out` (`wasm_host.zig`'s `fig_table_extend`), or says why not.
+/// A language in a WebAssembly module of its own
+/// (`rust/fig-lang-export/src/wasm.rs`): the host parses `input` in `dialect`
+/// there and writes the table into `out` (through `fig_table_extend`), or says
+/// why not.
 pub type Parse = fn(lang: u32, dialect: &str, input: &[u8], out: &mut Table) -> std::result::Result<(), ErrorInfo>;
 
 /// The host prints the table `view` shows in `dialect` there, handing the
@@ -62,10 +61,10 @@ impl Transport for HostLanguage {
     }
 }
 
-/// `RegisterError`: `OutOfMemory`; `Refused` (the host's description was
-/// refused, or the harness failed over its samples, or its name is taken:
-/// `registry::last_refusal()` says which); `Malformed` (the description is
-/// not the shape the wire documents); `RegistryFull`.
+/// The names `register` fails with: `OutOfMemory`; `Refused` (the host's
+/// description was refused, or the harness failed over its samples, or its
+/// name is taken: `registry::last_refusal()` says which); `Malformed` (the
+/// description is not the shape the wire documents); `RegistryFull`.
 pub const REGISTER_ERRORS: &[&str] = &["OutOfMemory", "Refused", "Malformed", "RegistryFull"];
 
 /// Register the language the host knows as `lang`: ask it to `describe`
@@ -86,8 +85,7 @@ pub fn register_native(call: Call, parse: Parse, print: Print, lang: u32) -> Res
     register_in(registry::global(), call, Some(parse), Some(print), lang)
 }
 
-/// `register`/`register_native` into `registry` (Zig's `registerWith`, over
-/// the one registry Zig has).
+/// `register`/`register_native` into `registry`.
 pub fn register_in(registry: &Registry, call: Call, parse: Option<Parse>, print: Option<Print>, lang: u32) -> Result<i32> {
     let host = HostLanguage { call, lang };
     let mut described = match wire::describe(Box::new(host)) {
@@ -119,8 +117,7 @@ mod tests {
     use crate::kit::language::Language;
 
     /// A host with one language, `host-kv`, answering from a script: what
-    /// `fig_host.call` reaches in JavaScript. Its parse is the Rust kit's
-    /// `key=value` lines.
+    /// `fig_host.call` reaches in JavaScript. Its parse is `key=value` lines.
     fn host_call(_lang: u32, request: &[u8]) -> Option<Vec<u8>> {
         let req = wire::json::parse(request).ok()?;
         let id = req.get("id")?.as_i64()?;

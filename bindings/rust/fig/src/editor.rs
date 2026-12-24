@@ -137,8 +137,7 @@ impl Editor {
         value: impl Into<Value>,
     ) -> Result<(), Error> {
         // The key is a NAME; the editor spells it as the format spells a
-        // key (`.k` in ZON, `"k"` in JSON) — a string value, which this used
-        // to send, is not a key in ZON.
+        // key (`.k` in ZON, `"k"` in JSON). A string value is not a key in ZON.
         let val = value_text(&value.into(), self.format)?;
         let p = to_core_path(path);
         let status = self
@@ -236,10 +235,10 @@ impl Editor {
         self.set_rendered(path, &val, &value)
     }
 
-    // A string fig rendered goes to the `_string` exports with the string
-    // beside its spelling, so the string it replaces keeps its quote style
-    // (a YAML `"debug"` set to `info` stays `"info"`); anything else is
-    // spliced as rendered.
+    // A string fig rendered goes to the core's `replace_string` and
+    // `set_string` with the string beside its spelling, so the string it
+    // replaces keeps its quote style (a YAML `"debug"` set to `info` stays
+    // `"info"`); anything else is spliced as rendered.
 
     fn replace_rendered(
         &mut self,

@@ -1,14 +1,11 @@
-//! Port of kit/src/child_index.zig.
-//!
 //! What a parser that keeps adding entries to its mappings needs to find,
 //! in constant time: a mapping's last child, to link the next after, and its
 //! entry under a key, to tell a repeat. Without it both are a walk of the
 //! sibling chain, and a table of n keys costs n² — TOML's, INI's, dotenv's.
 //!
 //! The index holds row ids, not key texts: an entry's parent and key are
-//! read from the rows each time it is hashed or compared. (Zig's hash map
-//! takes an adapted context for that; here the keyed index is buckets of
-//! row ids by the key's hash, compared through the rows.)
+//! read from the rows each time it is hashed or compared. The keyed index is
+//! buckets of row ids by the key's hash.
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::HashMap;
@@ -23,8 +20,8 @@ pub struct ChildIndex {
     /// A container's last child.
     last: HashMap<NodeId, NodeId>,
     /// A mapping's entries, by the entry's row alone: its parent and key are
-    /// read from the rows when it is hashed or compared, so an entry costs
-    /// the index four bytes and no copy of its key.
+    /// read from the rows when it is hashed or compared, so the index holds
+    /// no copy of its key.
     keyed: HashMap<u64, Vec<NodeId>>,
 }
 

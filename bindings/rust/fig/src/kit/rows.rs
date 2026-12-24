@@ -9,7 +9,7 @@
 //! [`RowWriter::finish`] once at the end, which puts them in pre-order and
 //! moves every comment, region and mention to its node's new row.
 //!
-//! It is the row writer of every kit: the Zig kit's `RowWriter` and
+//! It is the row writer of every kit: `fig-kit`'s `RowWriter` and
 //! `flat_map`, the JavaScript kit's `Table`, C's `fig_table_finish`, all
 //! held to the same fixtures (`kit/testdata/rows/`).
 //!

@@ -1,6 +1,6 @@
-//! Differential check for the figl port: for each file given, parse it with
-//! the Rust figl language and print either its reprint (parse, then `print`
-//! with default `SerializeOptions`) or the parse error's Zig name.
+//! For each file given, parse it with the figl language and print either its
+//! reprint (parse, then `print` with default `SerializeOptions`) or the parse
+//! error's name.
 //!
 //! Usage: `check_figl [--dialect figl] [--tree] [--warnings] FILE...`
 //!
@@ -17,10 +17,9 @@
 //! width` (0 for a caret).
 //!
 //! Two more modes: `--from-json FILE` prints a JSON file's tree as figl (the
-//! printer on a foreign tree, `fig convert -i json -o figl`'s twin), and
+//! printer on a foreign tree, as `fig convert -i json -o figl` does), and
 //! `--table-list LIST OUTDIR` writes the parse table of the i-th path in LIST
-//! (rows, facts, diagnostics) to `OUTDIR/i.txt`, for comparison with the
-//! same dump written from the Zig parser.
+//! (rows, facts, diagnostics) to `OUTDIR/i.txt`.
 
 use std::io::Write;
 
@@ -238,8 +237,8 @@ fn opt(v: Option<usize>) -> String {
     v.map_or("null".into(), |v| v.to_string())
 }
 
-/// The parse table as the Zig dump test prints it (rows and facts of a clean
-/// parse, else the report's diagnostics; then the warnings).
+/// The parse table as text: rows and facts of a clean parse, else the report's
+/// diagnostics; then the warnings.
 fn table_dump(input: &[u8]) -> String {
     use fig_core::kit::table::Table;
     use figl::parser;

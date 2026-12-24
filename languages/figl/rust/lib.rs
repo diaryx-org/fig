@@ -1,8 +1,8 @@
-//! Figl, fig's authoring dialect for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! Figl, fig's authoring dialect for [fig](https://docs.rs/fig): fig's own
+//! parser, printer and editing rules for the language, in pure Rust,
+//! registered with fig's core, which carries no language until a crate like
+//! this one registers it. Typed values go to and from it as they do with
+//! `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_figl::from_str(input)?;
@@ -22,16 +22,13 @@
 //!
 //! # The language
 //!
-//! Port of languages/figl/src/figl.zig.
-//!
 //! The fig authoring dialect: a memorable, typeable, whitespace-insensitive
-//! surface over the AST (`kit::ast`), parsed by `fig fmt` into the same tree
+//! surface over the AST (`fig_kit::ast`), parsed by `fig fmt` into the same tree
 //! the lossless `canonical` form encodes. It is NOT the oracle — it is allowed
 //! to be lossy at the edges (the canonical form and `$fig-envelope` are the
 //! faithful fallback). See `languages/figl/DESIGN.md` for the full spec.
 //!
-//! Single grammar (no versions to select), so `Type` has one member, mirroring
-//! ZON's `Type = enum { ZON }` pattern.
+//! Single grammar (no versions to select), so `Type` has one member.
 
 pub mod tokenizer;
 pub mod parser;
@@ -47,7 +44,7 @@ use fig_kit::manifest::HOLDS_EVERYTHING;
 use fig_kit::table::{self, Table};
 use fig_kit::Result;
 
-/// figl's dialect enum (Zig's `Type`): one member, ordinal 0.
+/// figl's dialect enum: one member, ordinal 0.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Type {
     Fig,
@@ -62,7 +59,7 @@ impl Type {
     }
 }
 
-/// The figl language: Zig's `figl.Language`.
+/// The figl language.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Figl;
 
@@ -87,7 +84,7 @@ const DIALECTS: &[DialectInfo] = &[DialectInfo {
 }];
 
 impl Figl {
-    /// Zig `Language.syntax(t)`.
+    /// The editor's syntax for a dialect.
     pub const fn syntax_of(_: Type) -> Syntax {
         Syntax {
             // `key = value`. A flow object is `=`-mode or `:`-mode
@@ -158,10 +155,9 @@ impl Language for Figl {
         Figl::syntax_of(Type::of(dialect))
     }
 
-    /// Write `input`'s rows into `out`, the table fig hands a parse, as
-    /// `kit/contract.zig`'s `parse` thunk does for a parser with a report:
-    /// the recovering parse (`parse_collecting_into`), every error it found
-    /// into the table's diagnostics on a refusal, its warnings on success.
+    /// Write `input`'s rows into `out`, the table fig hands a parse: the
+    /// recovering parse (`parse_collecting_into`), every error it found into
+    /// the table's diagnostics on a refusal, its warnings on success.
     fn parse_table(&self, input: &[u8], dialect: Dialect, out: &mut Table) -> Result<()> {
         let mut report = parser::Report::default();
         let parsed = parser::parse_collecting_into(out, input, Type::of(dialect), &mut report);
@@ -190,14 +186,13 @@ impl Language for Figl {
         Ok(())
     }
 
-    /// `contract.zig`'s `printWith` for figl: the fragment printer for a value
-    /// the editor splices (`splice`, and `flow`, which only a fragment reads)
-    /// or a root a whole document cannot have; else the document printer.
+    /// The fragment printer for a value the editor splices (`splice`, and
+    /// `flow`, which only a fragment reads) or a root a whole document cannot
+    /// have; else the document printer.
     ///
-    /// The thunk rebuilds the options from the C ABI's `PrintOptions`, which
-    /// has no `indent_requested`, so through it the cosmetic indent is never
-    /// asked for (`fig fmt --indent` leaves a figl file unindented); call
-    /// `printer::print` directly for it.
+    /// `indent_requested` is cleared, as the C ABI's print options cannot
+    /// carry it: only a direct call of `printer::print` writes the cosmetic
+    /// indent.
     fn print(&self, dialect: Dialect, ast: &AST, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         let _ = dialect;
         let opts = SerializeOptions { indent_requested: false, ..*options };
@@ -208,11 +203,9 @@ impl Language for Figl {
         printer::print(out, ast, opts)
     }
 
-    // `print_node` is the trait's default, as fig's core prints a node of any
-    // language (`runtime.printNodeWith`: the subtree's table, handed to
-    // `print`). Zig's `Language.printNode` is `printer.printNode`, which
-    // takes a marker depth the trait has no room for; it is
-    // `printer::print_node` here, which `edit::render_tail` calls.
+    // `print_node` is the trait's default (the subtree's table, read back and
+    // handed to `print`). `printer::print_node` takes a marker depth, which
+    // the trait has no room for; `edit::render_tail` calls it.
 
     /// ` = value` for an inline value; for a block map or sequence value,
     /// which has no inline `key = <block>` spelling — section headers, `> `

@@ -1,7 +1,6 @@
-//! Port of kit/src/lines.zig: positions in source text by line — where a line
-//! starts and ends, its first non-blank byte, a byte's column, and whether a
-//! container opens in flow. Shared by the editor's splices and the languages'
-//! renderers.
+//! Positions in source text by line — where a line starts and ends, its first
+//! non-blank byte, a byte's column, and whether a container opens in flow.
+//! Shared by the editor's splices and the languages' renderers.
 
 use super::span::Span;
 

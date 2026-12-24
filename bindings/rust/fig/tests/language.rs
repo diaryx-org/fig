@@ -246,7 +246,7 @@ fn a_rust_language_is_a_peer_at_every_entry_point() {
 
 // `tinykv` with its root tagged `!kv`, and a value renderer that spells
 // the container it is told about — so that the request's `parent_key` and
-// `parent_tag` are seen to cross the C boundary intact.
+// `parent_tag` are seen to reach the language intact.
 struct TaggedKv;
 
 impl Language for TaggedKv {
@@ -293,8 +293,7 @@ fn a_renderer_is_told_the_container_its_fragment_goes_into() {
 
 // `tinykv` with a string renderer alone: a string replacing one in `'…'`
 // keeps the quotes, and any other is written as fig spells it — so that the
-// renderer's slot, `old_value` and the editor's fallback are seen to cross
-// the C boundary.
+// renderer, its `old_value` and the editor's fallback are all exercised.
 struct QuotedKv;
 
 impl Language for QuotedKv {
@@ -530,8 +529,8 @@ fn the_helper_wire_round_trips_describe_parse_print_and_render() {
 }
 
 // `tinykv` taking the `$fig` envelope with a local date held natively and
-// a null not: the bits the crate builds from `NativeKinds` are the kinds
-// the core reads back.
+// a null not: the kinds declared in `NativeKinds` are the kinds the core
+// goes by.
 struct DatedKv;
 
 impl Language for DatedKv {
@@ -589,8 +588,8 @@ fn the_lossless_kinds_a_language_declares_are_the_ones_the_core_reads() {
     assert_eq!(paths, ["a", "t"], "{warnings:?}");
 }
 
-/// `tinykv` under the name of a format the prebuilt library leaves out,
-/// with a second dialect of its own.
+/// `tinykv` under the name of a format fig ships, for a process that has not
+/// registered fig's own, with a second dialect of its own.
 struct PlistKv;
 
 impl Language for PlistKv {
@@ -618,7 +617,7 @@ impl Language for PlistKv {
 
 #[test]
 fn a_language_named_after_a_format_left_out_stands_in_for_it() {
-    // A library that compiles plist in has registered the name already.
+    // Another test in this process may have registered fig's own already.
     if Format::by_name("plist").is_some() {
         return;
     }

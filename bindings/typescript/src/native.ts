@@ -1,18 +1,17 @@
-// Languages compiled from fig's own Zig, each a WebAssembly module of its
+// Languages compiled from fig's own Rust, each a WebAssembly module of its
 // own beside the core's, each a package of its own: `@diaryx/fig-<name>`,
-// built from fig's `languages/<name>/`. The core reaches
-// one the way it reaches a language written in JavaScript — described,
+// built from fig's `languages/<name>/`. The core reaches one the way it reaches a language written in JavaScript — described,
 // and asked for renderings and stream splits, over the helper wire — but
 // parses and prints through it as the node table's rows: a parse writes
 // its table in the language's memory, and this copies each list of it into
 // the table the core handed the parse, byte for byte, since every offset
 // in it is into the input or the table's own buffer, which both sides
-// hold. A print copies the other way. See `kit/src/wasm_language.zig` in
-// the core.
+// hold. A print copies the other way. See
+// `rust/fig-lang-export/src/wasm.rs`.
 import { decodeBase64, dv, fig, init as initCore, setHostNative, u8, FIG_ERROR_SIZE } from "./ffi.ts";
 import type { Format } from "./types.ts";
 
-/** A language compiled from fig's Zig: its name and its module. Pass it to
+/** A language compiled from fig's Rust: its name and its module. Pass it to
  *  {@link registerLanguage}, as any language. */
 export interface NativeLanguage {
   readonly name: string;
@@ -26,7 +25,7 @@ export function isNative(lang: object): lang is NativeLanguage {
   return typeof (lang as NativeLanguage).wasm === "string";
 }
 
-/** What a language module exports (`kit/wasm_language.zig`). */
+/** What a language module exports (`rust/fig-lang-export/src/wasm.rs`). */
 interface ModuleExports {
   memory: WebAssembly.Memory;
   fig_lang_alloc(n: number): number;
@@ -38,7 +37,8 @@ interface ModuleExports {
 }
 
 /** Each list of a table, in the order `fig_table_extend` numbers them,
- *  by its element's size in bytes — `list_sizes` in the core. */
+ *  by its element's size in bytes — `LIST_SIZES` in
+ *  `rust/fig-lang-export/src/wasm.rs`. */
 const LIST_SIZES: readonly number[] = [32, 1, 20, 24, 12, 12, 12, 16, 12, 16, 16, 28];
 const sizeOf = (list: number): number => LIST_SIZES[list] ?? 1;
 /** `FigTableView` on wasm32: `size`, then source, strings and each list as

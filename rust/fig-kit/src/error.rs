@@ -1,9 +1,7 @@
-//! fig's errors. A Zig error set is a set of names, and the names are part
-//! of fig's contract: the C ABI and the wire map them to statuses
-//! (`src/c_api.zig`), and tests expect them by name. So an error here is its
-//! Zig name, spelled exactly as Zig spells it: `err!(CannotDeleteSection)`
-//! is `error.CannotDeleteSection`. A module's error set is the names it
-//! returns, documented where it returns them.
+//! fig's errors. An error is a name, and the names are part of fig's
+//! contract: the C ABI maps them to statuses (`rust/fig-core/src/api.rs`),
+//! and tests expect them by name. `err!(CannotDeleteSection)` is the error of
+//! that name. A module documents the names it returns where it returns them.
 
 use core::fmt;
 
@@ -11,7 +9,7 @@ use core::fmt;
 pub struct Error(pub &'static str);
 
 impl Error {
-    /// The Zig error name.
+    /// The error's name.
     pub const fn name(self) -> &'static str {
         self.0
     }
@@ -37,7 +35,7 @@ impl std::error::Error for Error {}
 
 pub type Result<T> = core::result::Result<T, Error>;
 
-/// `err!(Name)` is the error Zig spells `error.Name`.
+/// `err!(Name)` is the error named `Name`.
 #[macro_export]
 macro_rules! err {
     ($name:ident) => {

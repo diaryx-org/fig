@@ -1,22 +1,18 @@
-//! Port of src/contract/runtime.zig + src/contract/list.zig (the format registry).
-//!
-//! Also the logic of `src/contract/bundle.zig` (`register_bundle`). The C ABI
-//! plumbing of `runtime.zig` — the `VTable` record and its thunks, `Str`,
-//! `CSpan`, `normalize`/`gated` header-size reading, `ErrorInfo` marshalling
-//! — is not ported: a language here is a `&'static dyn Language`
-//! (`crate::kit::language`), and the registry calls it directly.
+//! The format registry: the languages a program registers, by name, extension
+//! and format integer. A language here is a `&'static dyn Language`
+//! (`crate::kit::language`), and the registry calls it directly; the C record
+//! a C caller registers is read in `rust/fig-capi/src/language.rs`.
 //!
 //! # Public API
 //!
 //! The registry is an explicit value, [`Registry`], plus a process-wide one,
-//! [`global()`], which starts empty: fig-core carries no language, as a Zig
-//! build with every `-D<name>` off carries none. A program registers the
-//! languages it uses, each from its crate (`fig-json`, …): all of fig's ten
-//! through [`register_bundle`], as Zig's `ensureBundled` does (the CLI, the
-//! C library's `bundle` feature), or one at a time (the `fig` binding).
+//! [`global()`], which starts empty: fig-core carries no language. A program
+//! registers the languages it uses, each from its crate (`fig-json`, …): all
+//! of fig's ten through [`register_bundle`] (the CLI, the C library's `bundle`
+//! feature), or one at a time (the `fig` binding).
 //!
 //! ```text
-//! // The one list of formats (list.zig)
+//! // The one list of formats
 //! pub struct ListRow { pub name: &'static str, pub help: &'static str, pub default_on: bool }
 //! pub const LIST_ROWS: [ListRow; 10];
 //! pub fn list_index_of(name: &str) -> Option<usize>;
@@ -53,7 +49,7 @@
 //!     pub fn lang(&self) -> &'static dyn Language;
 //!     pub fn caps(&self) -> Caps;
 //!     pub fn parse(&self, input: &[u8]) -> Result<Document>;      // Parser::new().parse
-//!     pub fn syntax_or_default(&self) -> Syntax;                  // Zig `Language.syntax(t)`
+//!     pub fn syntax_or_default(&self) -> Syntax;                  // the dialect's, else the language's
 //!     pub fn has_renderer(&self, which: Renderer) -> bool;
 //!     pub fn render(&self, which: Renderer, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<()>;
 //!     pub fn split_stream(&self, input: &[u8]) -> Result<Vec<StreamDocument>>;
@@ -66,13 +62,13 @@
 //! pub fn print_node_with(e: &Entry, ast: &AST, root: NodeId, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()>;
 //! pub fn validate_language(lang: &dyn Language) -> core::result::Result<(), String>;
 //!
-//! // The bundle (bundle.zig)
+//! // The bundle
 //! pub fn register_bundle(registry: &Registry, languages: &[&'static dyn Language]) -> Result<()>;
 //! pub fn register_bundled(registry: &Registry, lang: &'static dyn Language) -> Result<i32>;
 //! pub fn all_dialects(languages: &[&'static dyn Language]) -> Vec<&'static str>;
 //! ```
 //!
-//! Behaviour kept from the Zig, which callers see:
+//! Behaviour callers see:
 //!
 //! - **Rows.** A registration appends one `Entry` per dialect row: the
 //!   language's declared `dialects()` in order, then each declared row's
@@ -100,9 +96,8 @@
 //!   every sample in every row, checks its regions, where the language
 //!   prints, prints and reparses it to the same tree, and where it edits,
 //!   constructs an `Editor` over it and checks that a no-op splice is the
-//!   identity. `register_bundle`
-//!   runs it only in this crate's own test build, as Zig's bundle does in a
-//!   test build, and stops at the first language refused.
+//!   identity. `register_bundle` runs it only in this crate's own test build,
+//!   and stops at the first language refused.
 
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -120,36 +115,30 @@ use crate::kit::table::{self, Table};
 use crate::Result;
 
 // ============================================================================
-// THE ONE LIST OF FORMATS (list.zig)
+// THE ONE LIST OF FORMATS
 // ============================================================================
 
-/// One format. `name` is the package (`languages/<name>/`, a dependency of
-/// fig's named `fig_<name>`), its module (`fig_<name>`), the `-D<name>`
-/// build option and the `build_options.lang_<name>` decl the option becomes.
+/// One format. `name` is its directory (`languages/<name>/`) and its crate
+/// (`fig-<name>`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ListRow {
     pub name: &'static str,
-    /// The `-D<name>` option's help text.
+    /// What the format is, for a build option's help.
     pub help: &'static str,
-    /// Whether the format is compiled in when the option is not given.
+    /// Whether a build carries the format unless told otherwise.
     pub default_on: bool,
 }
 
-/// The formats, in registry order. The order is load-bearing: it is the
-/// member order of every enum `language.zig` derives from the registry, so a
+/// The formats, in registry order. The order is load-bearing: a program that
+/// bundles them registers them in it, so it decides their format integers. A
 /// new format is appended, never inserted.
 pub const LIST_ROWS: [ListRow; 10] = [
     ListRow { name: "json", help: "Include JSON/JSONC/JSON5 support", default_on: true },
     ListRow { name: "yaml", help: "Include YAML support", default_on: true },
     ListRow { name: "toml", help: "Include TOML support", default_on: true },
     ListRow { name: "zon", help: "Include ZON support", default_on: true },
-    // There is no `xml` row. Generic XML — a best-effort fold of attributes
-    // and `#text` into a mapping, with no typed scalars and a single-root-key
-    // printer — was a selectable, opt-in format through core 2.x and was
-    // removed in core 3.0; its C ABI value, 6, is retired and never reused.
-    // What survives is the shared XML *lexing substrate*, `xml/tokenizer.zig`,
-    // which typed flavors (plist, and future `.csproj`/manifest readers) sit
-    // on top of and which compiles whenever one of them does.
+    // There is no `xml` row: fig reads XML only as a typed flavor (plist),
+    // over the kit's shared lexer (`rust/fig-kit/src/xml.rs`).
     ListRow { name: "figl", help: "Include the figl authoring dialect support", default_on: true },
     ListRow { name: "ini", help: "Include INI support", default_on: true },
     ListRow { name: "dotenv", help: "Include dotenv (.env) support", default_on: true },
@@ -157,7 +146,7 @@ pub const LIST_ROWS: [ListRow; 10] = [
     // plist (XML variant only so far): a first-class typed flavor (typed
     // scalars, round-trips, in-place editor), held to its oracle and edit
     // suites in fig-conformance, and the intended long-term home for
-    // structured XML config. On by default from 6.0; opt-in before.
+    // structured XML config.
     ListRow { name: "plist", help: "Include Apple XML property list support", default_on: true },
     // NestedText (nestedtext.org): reader + printer + editor, untyped-string
     // scalars like INI, held to the official test suite (in fig-conformance).
@@ -165,8 +154,8 @@ pub const LIST_ROWS: [ListRow; 10] = [
     ListRow { name: "nestedtext", help: "Include NestedText support", default_on: true },
 ];
 
-/// The position of the row named `name` (Zig's `indexOf`, a compile error
-/// for a name that is not a format; `None` here).
+/// The position of the row named `name`, or `None` for a name that is not a
+/// format.
 pub fn list_index_of(name: &str) -> Option<usize> {
     LIST_ROWS.iter().position(|r| r.name == name)
 }
@@ -188,12 +177,10 @@ pub struct Entry {
     /// The registration this row belongs to, shared by its dialect rows.
     pub language: Arc<Registered>,
     pub name: String,
-    /// The language's own dialect this row selects (Zig's `typeOf`, the
-    /// `L.Type` the vtable's thunks map the row's name to).
+    /// The language's own dialect this row selects.
     pub dialect: Dialect,
     /// The dialect whose printer the row prints with: its own for a declared
-    /// row, and for a `--spec` row the declared dialect it is a version of
-    /// (`kit/contract.zig`'s `printWith`).
+    /// row, and for a `--spec` row the declared dialect it is a version of.
     pub print_dialect: Dialect,
     pub extensions: Vec<&'static str>,
     pub splice: SpliceStyle,
@@ -230,8 +217,8 @@ impl std::fmt::Debug for Registered {
     }
 }
 
-/// As many dialect rows as the registry holds; `Language.Type` is a u16, so
-/// the bound is that space less headroom.
+/// As many dialect rows as the registry holds; `Entry::index` is a u16, so the
+/// bound is that space less headroom.
 pub const MAX_ENTRIES: usize = 4096;
 
 /// The format registry: append-only, one writer at a time, every read of a
@@ -275,10 +262,10 @@ thread_local! {
     static LAST_REFUSAL: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Record why a registration is about to be refused. Public so a host
-/// that builds a language from something else (the CLI's helper runner) can
-/// report through the same channel when that something fails to load. Kept
-/// to the 512 bytes Zig's buffer holds.
+/// Record why a registration is about to be refused. Public so a host that
+/// builds a language from something else (the CLI's helper runner) can report
+/// through the same channel when that something fails to load. Kept to
+/// `REFUSAL_CAP` bytes.
 pub fn refuse(message: &str) {
     let bytes = message.as_bytes();
     let n = bytes.len().min(REFUSAL_CAP);
@@ -299,9 +286,9 @@ pub fn clear_refusal() {
     LAST_REFUSAL.with(|r| r.borrow_mut().clear());
 }
 
-/// A dialect row of a language: one of `dialects()`, or one of their
-/// `--spec` versions, named `<dialect>-<spec>` (`yaml-1.1`), which claims no
-/// extension of its own (`kit/contract.zig`'s `rows`).
+/// A dialect row of a language: one of `dialects()`, or one of their `--spec`
+/// versions, named `<dialect>-<spec>` (`yaml-1.1`), which claims no extension
+/// of its own.
 struct Row {
     name: String,
     /// The declared row it is, or is a version of.
@@ -325,7 +312,7 @@ fn rows_of(lang: &dyn Language) -> Vec<Row> {
 }
 
 /// Every extension of `lang` goes to the dialect named after it, else to the
-/// first (`kit/contract.zig`'s `extensionsOf`).
+/// first.
 fn extensions_of(lang: &dyn Language, row: usize) -> Vec<&'static str> {
     if let Some(own) = lang.dialect_extensions(row) {
         return own;
@@ -357,8 +344,8 @@ impl Registry {
         self.register_with(lang, RegisterOptions::default())
     }
 
-    /// `register`, for a language held by an `Arc`: it is kept for the life
-    /// of the process, as a registration is in Zig.
+    /// `register`, for a language held by an `Arc`: it is kept for the life of
+    /// the process.
     pub fn register_arc(&self, lang: Arc<dyn Language>, options: RegisterOptions) -> Result<i32> {
         let held: &'static Arc<dyn Language> = Box::leak(Box::new(lang));
         self.register_with(&**held, options)
@@ -399,7 +386,8 @@ impl Registry {
 
         let caps = lang.caps();
         let dialects = lang.dialects();
-        // The language's syntax is its first row's, as the vtable states it.
+        // The language's syntax is its first row's; a language that does not
+        // edit has none.
         let row_syntax = |d: Dialect| if caps.edit { Some(lang.syntax(d)) } else { None };
         let reg = Arc::new(Registered {
             lang,
@@ -467,16 +455,14 @@ impl Registry {
         self.find_by_name(name)
     }
 
-    /// `entry_by_name`, as the bundle's own registration asks it (in Zig,
-    /// without registering the bundle first; a `Registry` value has no
-    /// bundle of its own, so the two are one).
+    /// `entry_by_name`, as the bundle's own registration asks it.
     pub fn registered_by_name(&self, name: &str) -> Option<Arc<Entry>> {
         self.find_by_name(name)
     }
 
     /// The first registered row, in registry order, that claims extension
     /// `ext` (without the dot), as the CLI resolves a file's format
-    /// (`cli/languages.zig`).
+    /// (`rust/fig-cli/src/languages.rs`).
     pub fn entry_by_extension(&self, ext: &str) -> Option<Arc<Entry>> {
         let entries = self.entries.read().unwrap_or_else(|p| p.into_inner());
         entries.iter().find(|e| e.extensions.contains(&ext)).cloned()
@@ -517,9 +503,8 @@ impl Registry {
 // fig-core carries no language: `global()` starts empty, and a program
 // registers the languages it uses into it before it looks a format up — the
 // CLI, the C library's `bundle` feature and the conformance adapter pass the
-// ten language crates' `LANGUAGE`s to `register_bundle`, as Zig's
-// `ensureBundled` registers the `-D<name>` ones; the `fig` binding registers
-// each from its crate (`fig_yaml::register()`).
+// ten language crates' `LANGUAGE`s to `register_bundle`; the `fig` binding
+// registers each from its crate (`fig_yaml::register()`).
 
 /// The languages this crate's own tests read and write: fig's ten, from the
 /// language crates (dev-dependencies), in `LIST_ROWS` order. A test build's
@@ -542,10 +527,9 @@ pub(crate) fn test_languages() -> Vec<&'static dyn Language> {
 
 static GLOBAL: OnceLock<Registry> = OnceLock::new();
 
-/// The process-wide registry (Zig's module-level registry): empty until a
-/// program registers its languages (`register_bundle(global(), &[...])`).
-/// In this crate's own test build it holds fig's ten languages, registered
-/// on first use.
+/// The process-wide registry: empty until a program registers its languages
+/// (`register_bundle(global(), &[...])`). In this crate's own test build it
+/// holds fig's ten languages, registered on first use.
 pub fn global() -> &'static Registry {
     GLOBAL.get_or_init(|| {
         let r = Registry::new();
@@ -564,13 +548,12 @@ pub fn install_global(registry: Registry) -> bool {
 }
 
 // ============================================================================
-// THE BUNDLE (bundle.zig)
+// THE BUNDLE
 // ============================================================================
 
-/// Register the bundled language `lang`, unless it is already, and return
-/// the format number of its first dialect (bundle.zig's `register`). Its
-/// build ran the harness over its samples; this crate's own test build runs
-/// it again here.
+/// Register the bundled language `lang`, unless it is already, and return the
+/// format number of its first dialect. fig's own tests hold its samples to the
+/// harness, so it runs here only in this crate's test build.
 pub fn register_bundled(registry: &Registry, lang: &'static dyn Language) -> Result<i32> {
     if let Some(first) = lang.dialects().first() {
         if let Some(e) = registry.registered_by_name(first.name) {
@@ -580,9 +563,9 @@ pub fn register_bundled(registry: &Registry, lang: &'static dyn Language) -> Res
     registry.register_with(lang, RegisterOptions { harness: cfg!(test) })
 }
 
-/// Register every language of `languages`, in order (bundle.zig's
-/// `registerAll`): fig's ten, in `LIST_ROWS` order, are what the CLI, the LSP
-/// and the conformance adapter bundle. Stops at the first refusal.
+/// Register every language of `languages`, in order: fig's ten, in `LIST_ROWS`
+/// order, are what the CLI, the LSP and the conformance adapter bundle. Stops
+/// at the first refusal.
 pub fn register_bundle(registry: &Registry, languages: &[&'static dyn Language]) -> Result<()> {
     for &lang in languages {
         register_bundled(registry, lang)?;
@@ -590,23 +573,21 @@ pub fn register_bundle(registry: &Registry, languages: &[&'static dyn Language])
     Ok(())
 }
 
-/// The declared dialects of `languages`, in order — what a consumer lists
-/// as the formats it knows of (bundle.zig's `all_dialects`). `--spec`
-/// versions are rows of their own once registered, but are not listed here.
+/// The declared dialects of `languages`, in order — what a consumer lists as
+/// the formats it knows of. `--spec` versions are rows of their own once
+/// registered, but are not listed here.
 pub fn all_dialects(languages: &[&'static dyn Language]) -> Vec<&'static str> {
     languages.iter().flat_map(|l| l.dialects().iter().map(|d| d.name)).collect()
 }
 
 // ── validation ─────────────────────────────────────────────────────────────
 
-/// `Language.validate`, at registration, over a language rather than a type
-/// (Zig's `validateVTable`, the runtime registry's rules, then the
-/// trait's own `kit::language::validate`). The `Err` is the refusal's
-/// message. The rules of the C record that a trait cannot break — a
-/// version, unknown capability or lossless bits, a depth over 255, an
-/// unknown splice style, a `serialize` capability with no print slot, an
+/// Hold `lang` to the registry's rules, then to the trait's own
+/// (`kit::language::validate`). The `Err` is the refusal's message. What a C
+/// record or a wire description can get wrong and a trait cannot (a version,
+/// unknown capability bits, a `serialize` capability with no print slot, an
 /// editable language with no syntax, a half-stated `closed_containers` or
-/// `section_header` — have no counterpart.
+/// `section_header`) is checked where each is read.
 pub fn validate_language(lang: &dyn Language) -> core::result::Result<(), String> {
     let name = lang.name();
     if name.is_empty() {
@@ -645,8 +626,8 @@ pub fn validate_language(lang: &dyn Language) -> core::result::Result<(), String
         ));
     }
     let types = lang.type_count().max(rows.iter().map(|r| r.dialect as usize + 1).max().unwrap_or(0));
-    // A vtable slot is the language's, whatever the dialect: present when
-    // any dialect has the renderer.
+    // A renderer is the language's, whatever the dialect: present when any
+    // dialect has it.
     let has = |which: Renderer| (0..types).any(|t| lang.has_renderer(t as Dialect, which));
     if !caps.edit {
         if Renderer::ALL.into_iter().any(has) {
@@ -688,12 +669,11 @@ fn validate_syntax(name: &str, s: &Syntax, has: &dyn Fn(Renderer) -> bool) -> co
 
 // ── the load-time harness ──────────────────────────────────────────────────
 
-/// `harness.zig`'s checks over one registration: every sample parses;
-/// prints and reparses to the same tree where the language prints; its
-/// regions are well-formed; and, where it edits, an `Editor` constructs
-/// over it and a no-op splice is the identity. The editor reads the rows as
-/// a caller's will (`api::RuntimeLanguage`), though they are not published
-/// yet.
+/// The harness's checks over one registration: every sample parses; prints and
+/// reparses to the same tree where the language prints; its regions are
+/// well-formed; and, where it edits, an `Editor` constructs over it and a
+/// no-op splice is the identity. The editor reads the rows as a caller's will
+/// (`api::RuntimeLanguage`), though they are not published yet.
 fn check_registration(reg: &Registered, entries: &[Arc<Entry>]) -> Result<()> {
     for e in entries {
         for &sample in &reg.samples {
@@ -794,8 +774,8 @@ fn expect_regions_well_formed(doc: &Document, source: &[u8]) -> Result<()> {
 // THE LANGUAGE, THROUGH AN ENTRY
 // ============================================================================
 
-/// The error names a printer's refusal keeps across the C ABI
-/// (`abi.Refusal`); any other is `RuntimePrintFailed`.
+/// The error names a printer's refusal keeps across the C ABI, one per C
+/// `Refusal` code; any other is `RuntimePrintFailed`.
 const PRINT_REFUSALS: [&str; 9] = [
     "NullUnsupported",
     "NonStringKey",
@@ -827,7 +807,7 @@ pub fn print_node_with(e: &Entry, ast: &AST, root: NodeId, options: &SerializeOp
     if options.strip_comments {
         built.comments.clear();
     }
-    // The language reads the table back (the vtable's `print` thunk).
+    // The language reads the table back.
     let Ok(doc) = convert::view_to_document(Arc::from(&b""[..]), &built.view()) else {
         return Err(err!(RuntimePrintFailed));
     };
@@ -855,15 +835,14 @@ pub fn print_node_with(e: &Entry, ast: &AST, root: NodeId, options: &SerializeOp
 /// The C `ErrorInfo`'s message buffer, less its NUL.
 const MESSAGE_CAP: usize = 255;
 
-/// A parse through an entry, with what it left behind (Zig's runtime
-/// `Language.Parser`): the message of the most recent failure, and every
-/// diagnostic — the errors a failed parse left and the warnings a clean one
-/// raised.
+/// A parse through an entry, with what it left behind: the message of the most
+/// recent failure, and every diagnostic — the errors a failed parse left and
+/// the warnings a clean one raised.
 #[derive(Debug, Clone, Default)]
 pub struct Parser {
-    /// The most recent failed parse's message (Zig's `last_error.text()`).
+    /// The most recent failed parse's message.
     pub last_error: Vec<u8>,
-    /// The most recent failed parse's byte offset (`last_error.byte_offset`).
+    /// The most recent failed parse's byte offset.
     pub last_offset: usize,
     pub errors: Vec<ParseDiagnostic>,
     pub warnings: Vec<ParseDiagnostic>,
@@ -896,8 +875,8 @@ impl Parser {
         language::take_parse_error();
         let parsed = reg.lang.parse_table(&source, e.dialect, &mut tbl);
         let stated = language::take_parse_error();
-        // The parse thunk's report: what the language stated (a runtime
-        // language's `ErrorInfo`), else a refusal's first error, or its name.
+        // The report: what the language stated (a runtime language's
+        // `ErrorInfo`), else a refusal's first error, or its name.
         let refusal = parsed.err().map(|err| {
             if let Some(s) = stated {
                 return s;
@@ -949,10 +928,9 @@ impl Entry {
         Parser::new().parse(input, self)
     }
 
-    /// The dialect's syntax, else the language's (Zig's runtime
-    /// `Language.syntax(t)`). A read-only format has no syntax; the editor
-    /// over it is refused before it is asked, so the default is unreachable
-    /// in practice and a safe answer in principle.
+    /// The dialect's syntax, else the language's. A read-only format has no
+    /// syntax; the editor over it is refused before it is asked, so the
+    /// default is unreachable in practice and a safe answer in principle.
     pub fn syntax_or_default(&self) -> Syntax {
         if let Some(s) = self.syntax {
             return s;
@@ -960,7 +938,7 @@ impl Entry {
         self.language.syntax.unwrap_or(Syntax::new(Comments::NONE, None, None))
     }
 
-    /// `Editor.hasRenderer`'s answer: whether the language renders `which`.
+    /// Whether the language renders `which`.
     pub fn has_renderer(&self, which: Renderer) -> bool {
         self.language.lang.has_renderer(self.dialect, which)
     }

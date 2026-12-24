@@ -1,6 +1,5 @@
-//! A string written as a JSON string literal: fig-kit's port of the Zig kit's
-//! `json_string.zig`, the escaper fig's JSON and canonical printers write
-//! with.
+//! A string written as a JSON string literal, by fig-kit's `json_string`: the
+//! escaper fig's JSON and canonical printers write with.
 
 use fig_core::kit::json_string as core_json_string;
 

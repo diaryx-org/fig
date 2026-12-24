@@ -4,8 +4,8 @@
 //
 // The contract is the format and the tree, not the compiled parser's
 // shape: this module's node table is held row for row against the compiled
-// dialects' on every fixture under `tests/fixtures/jsonc/` and
-// `tests/fixtures/json5/` — every row, span, text and comment — and every
+// dialects' on every fixture under `test/fixtures/jsonc/` and
+// `test/fixtures/json5/` — every row, span, text and comment — and every
 // document the compiled dialects refuse this refuses too, in words and at
 // offsets of its own. `fig lang table -i jsonc` / `-i json5` prints the
 // table a document must give.
@@ -400,7 +400,7 @@ function parse(dialect, input) {
 }
 
 // ── the printer ───────────────────────────────────────────────────────────
-// The compiled printer's layout, as `json.mjs` has it — one element per
+// The compiled printer's layout, as `json.js` has it — one element per
 // line at `indent` spaces a level when `pretty`, nothing but the tokens
 // otherwise — plus what the dialects add: comments (leading above a
 // member, trailing after its comma, a container's own after its opener,
@@ -416,7 +416,7 @@ function quote(s) {
 }
 
 // Between the single quotes JSON5 also takes, which escape a `'` and let a
-// `"` through, as the Zig `writeQuotedIn` writes them.
+// `"` through, as the compiled printer writes them.
 function singleQuote(s) {
   // eslint-disable-next-line no-control-regex
   return "'" + s.replace(/[\x00-\x1f'\\]/g, (ch) => (ch === "'" ? "\\'" : (QUOTE[ch] ?? "\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0")))) + "'";
@@ -548,7 +548,7 @@ const language = {
     empty_seq_literal: "[]",
   },
   // The language's own name goes on its first dialect; each takes the
-  // extension of the Zig dialect of its name.
+  // extension of the compiled dialect of its name.
   dialects: [
     { name: "json5", extensions: ["json5"], splice: "escaped", empty_doc_seed: "{}\n", prints: { holds: { null: true, number_special: true }, char_as: "number", comments: "pretty" } },
     { name: "jsonc", extensions: ["jsonc"], splice: "escaped", empty_doc_seed: "{}\n", prints: { holds: { null: true }, char_as: "number", number_special_as: "quoted string", comments: "pretty" } },

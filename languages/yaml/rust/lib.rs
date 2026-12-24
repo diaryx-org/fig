@@ -1,8 +1,7 @@
-//! YAML for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! YAML for [fig](https://docs.rs/fig): fig's own parser, printer and editing
+//! rules for the language, in pure Rust, registered with fig's core, which
+//! carries no language until a crate like this one registers it. Typed values
+//! go to and from it as they do with `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_yaml::from_str(input)?;
@@ -23,8 +22,6 @@
 //!
 //! # The language
 //!
-//! Port of languages/yaml/src/yaml.zig.
-//!
 //! YAML 1.2.2 and its 1.1 spec variant: the tokenizer, the parser that writes
 //! fig's node table, the block-style printer, and the multi-document stream
 //! splitter.
@@ -41,8 +38,8 @@ use fig_kit::language::{
 use fig_kit::table::Table;
 use fig_kit::Result;
 
-/// Zig's `yaml.Type`: the YAML version a parse resolves scalars by. The
-/// ordinal is the trait's `Dialect`.
+/// The YAML version a parse resolves scalars by. The ordinal is the trait's
+/// `Dialect`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Type {
@@ -124,13 +121,12 @@ pub fn syntax(_t: Type) -> Syntax {
     }
 }
 
-/// The YAML language (Zig's `yaml.Language`).
+/// The YAML language.
 ///
-/// Editing: no hooks, and one renderer. YAML is the format the generic engine
-/// was written against; its reference layer is core (the alias node kind,
-/// `resolve_alias`, `merged_child`, the anchor and tag span tables), so
-/// follow-mode replace and inherited-key detection are the engine's, the
-/// latter switched on by `merge_key`.
+/// Editing: no hooks, and one renderer. The reference layer is core (the alias
+/// node kind, `resolve_alias`, `merged_child`, the anchor and tag span
+/// tables), so follow-mode replace and inherited-key detection are the
+/// engine's, the latter switched on by `merge_key`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Yaml;
 

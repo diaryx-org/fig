@@ -1,5 +1,3 @@
-//! Port of languages/figl/src/tokenizer.zig.
-//!
 //! fig authoring dialect — low-level scanning helpers shared by the block-layer
 //! and flow-mode parsers (see `parser.rs`). These are pure functions/structs
 //! operating on caller-owned byte slices; no parser state lives here, mirroring
@@ -66,12 +64,12 @@ pub fn classify_bracket_commit(source: &[u8], start: usize) -> BracketCommit {
 /// `scan_flow_bare_value` reads it: `[its parent's comment](x.md)` has a bare
 /// element with an apostrophe in it, so the apostrophe opens nothing and the
 /// bracket still balances at the `]`. Treating a mid-word quote as an opener
-/// used to run the span off the end of the line, making the value `Unclosed`
+/// would run the span off the end of the line, making the value `Unclosed`
 /// and handing a markdown link to the flow parser.
 ///
 /// `:`/`=` are honoured in sequence position too, where the flow grammar has no
-/// pair separator, since admitting them keeps the pre-existing reading of a
-/// shape (`[a: 'b]c']`) that is malformed under either reading.
+/// pair separator: a shape this admits (`[a: 'b]c']`) is malformed under
+/// either reading.
 ///
 /// Inside a `{`, whitespace is an element start as well: a compact object's
 /// pairs are whitespace-separated, so a quoted key may follow a space
@@ -152,8 +150,8 @@ pub fn bracket_close_index(source: &[u8], start: usize) -> Option<usize> {
                 i += 1;
             }
             b']' | b'}' => {
-                // Zig's `depth -= 1` traps on an unmatched close; the scan
-                // starts on an open bracket, so depth is never 0 here.
+                // The scan starts on an open bracket, so depth is never 0
+                // here.
                 w.depth -= 1;
                 w.byte(c);
                 i += 1;
@@ -304,7 +302,7 @@ pub fn is_compact_stop(c: u8) -> bool {
 // plus the index just past the CLOSING delimiter. Decoded text is always
 // owned by the caller.
 //
-// Errors (Zig's `ScanError`): `FigUnclosedString`, `FigBadEscape`.
+// Errors: `FigUnclosedString`, `FigBadEscape`.
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ScanResult {
@@ -360,7 +358,7 @@ pub fn scan_double_quoted(source: &[u8], start: usize) -> Result<ScanResult> {
 /// Zig's `std.fmt.parseInt` for an unsigned integer type `bits` wide, in
 /// `base` (2..=36): an optional `+`/`-` sign (a negative is only `-0`), digits
 /// with single `_` separators anywhere but at either end, and no overflow.
-/// `None` is Zig's `InvalidCharacter` or `Overflow`.
+/// `None` is an invalid character or an overflow.
 pub(crate) fn zig_parse_unsigned(buf: &[u8], base: u32, bits: u32) -> Option<u64> {
     if buf.is_empty() {
         return None;
@@ -451,7 +449,7 @@ pub struct MultilineResult<'a> {
     pub opener_comment: Option<&'a [u8]>,
 }
 
-/// `std.mem.trim(u8, s, chars)`.
+/// `s` without the leading and trailing bytes that are in `chars`.
 pub(crate) fn trim<'a>(s: &'a [u8], chars: &[u8]) -> &'a [u8] {
     let mut a = 0;
     let mut b = s.len();
@@ -716,7 +714,7 @@ mod tests {
         // A compact object's quoted key follows a space, so its brackets don't count.
         assert_eq!(Some(11), bracket_close_index(b"{a=1 \"k}\"=2}", 0));
         assert_eq!(BracketCommit::Flow, classify_bracket_commit(b"{a=1 'k]'=2}\n", 0));
-        // In a `[`, the same quote is bare-value text, as before.
+        // In a `[`, the same quote is bare-value text.
         assert_eq!(BracketCommit::BareTrailing, classify_bracket_commit(b"[its 'odd] one\n", 0));
     }
 

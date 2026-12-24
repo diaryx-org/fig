@@ -1,8 +1,7 @@
 // End-to-end tests: spawn the packaged bin/fig.mjs exactly as npx would, and
 // drive it against real temp files. This is what actually exercises the WASI
-// rights-compatibility shim in bin/fig.mjs — a unit test that mocked
-// node:wasi would miss the real bug (ENOTCAPABLE on every file open) that
-// shim works around.
+// stdio shim and preopens in bin/fig.mjs — a unit test that mocked node:wasi
+// would miss what node:wasi itself refuses.
 //
 // Requires wasm/fig-wasi.wasm to already exist — run `npm run build` first
 // (release.yml and prepublishOnly both do this before `npm test`).
@@ -141,27 +140,20 @@ test("a missing file exits non-zero with fig's own clean error, not a JS stack t
       assert.equal(err.status, 1);
       // What this asserts is the SHAPE of fig's own diagnostic — its `error: `
       // prefix at the start of a line, naming the offending path — not the exact
-      // wording of the reason. The wording is deliberately not pinned: this
-      // assertion was written as /error: FileNotFound/ (the raw error name),
-      // and when `dbc8dfc` replaced those names with human messages it started
-      // matching nothing. Because the fig-wasi suite runs only at publish time
-      // (`prepublishOnly`) and not in CI, that surfaced as a failed *release*
-      // job, twice, rather than as a failed build.
+      // wording of the reason, which is the CLI's to change.
       assert.match(err.stderr.toString(), /^error: .*nope\.yaml/m);
       assert.doesNotMatch(err.stderr.toString(), /at file:\/\//); // no raw JS stack trace
     }
   });
 });
 
-// Regression test: a command that never touches stdin (`version`) must not
+// A command that never touches stdin (`version`) must not
 // hang when stdin happens to be a pipe that's never written to or closed —
 // e.g. an interactive shell whose own stdin is presented as a pipe rather
 // than a raw TTY (common inside another program, an IDE-integrated
-// terminal, tmux, ...). bin/fig.mjs used to eagerly drain any pipe-like
-// stdin before starting the guest (to work around node:wasi's ESPIPE bug on
-// non-seekable fds — see the "stdio compatibility shim" comment there), which
-// hung forever whenever nothing ever closed that pipe. The fix gates the
-// eager read on whether `-` was actually passed. `execFileSync` can't express
+// terminal, tmux, ...). bin/fig.mjs drains a pipe-like stdin before starting
+// the guest (see the "stdio compatibility shim" comment there) only when `-`
+// is passed. `execFileSync` can't express
 // this (it can't leave stdin open-but-unwritten while asserting on a
 // timeout), hence the manual `spawn` + race here.
 test("does not hang when stdin is an open pipe that is never closed and never needed", async () => {

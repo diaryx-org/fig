@@ -1,5 +1,3 @@
-//! Port of src/cli/gron.zig.
-//!
 //! gron — a CLI-only, line-oriented projection of the AST.
 //!
 //! `gron` "explodes" a document into one `path = value` assignment per leaf, so
@@ -18,14 +16,14 @@
 //! every line is a JSON value, so comments and the YAML reference layer
 //! (anchors/tags) do not survive, exactly as a JSON round-trip would drop them.
 //!
-//! This format lives entirely in the CLI binary. It is NOT a core
-//! serialize target, is absent from the C ABI / language bindings, and is
-//! never content-sniffed by `Language.detect` (a flat `a = 1` is ambiguous with
-//! TOML, so gron must be selected explicitly). It derives straight from the
-//! public AST + `Builder`, which is the whole point: it demonstrates that a
-//! new format convertible to/from every other fig format needs only a
-//! parse(bytes → AST) / print(AST → bytes) pair over the public surface — no
-//! changes to the core enums, dispatch, or ABI.
+//! This format lives entirely in the CLI binary. It is NOT a core serialize
+//! target, is absent from the C ABI / language bindings, and is never
+//! content-sniffed (a flat `a = 1` is ambiguous with TOML, so gron must be
+//! selected explicitly). It derives straight from the public AST + `Builder`,
+//! which is the whole point: it demonstrates that a new format convertible
+//! to/from every other fig format needs only a parse(bytes → AST) / print(AST
+//! → bytes) pair over the public surface — no changes to the core enums,
+//! dispatch, or ABI.
 //!
 //! gron is "exploded JSON", so it reuses fig's JSON parser (for each RHS value)
 //! and JSON printer (to render each RHS) verbatim.
@@ -363,8 +361,8 @@ fn parse_path(lhs: &[u8], out: &mut Vec<PSeg>) -> Result<()> {
     Ok(())
 }
 
-/// `std.fmt.parseInt(usize, s, 10)`: an optional `+`, then decimal digits
-/// (with `_` separators between them), no overflow.
+/// A `usize` in decimal: an optional `+`, then digits (with `_` separators
+/// between them), no overflow.
 pub fn parse_usize(s: &[u8]) -> Option<usize> {
     let digits = match s.first() {
         Some(b'+') => &s[1..],

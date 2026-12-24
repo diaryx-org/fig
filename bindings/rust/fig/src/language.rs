@@ -1,7 +1,7 @@
 //! Languages resolved at runtime: the [`Language`] trait, the node table its
 //! `parse` returns, and [`register`], which carries an implementation to the
-//! core — as the core's own `Language`, with the semantics the C ABI's
-//! vtable gave it — and hands back a [`Format`] that every entry point of
+//! core — as the core's own `Language`, with the semantics of the C ABI's
+//! vtable — and hands back a [`Format`] that every entry point of
 //! this crate then accepts.
 //!
 //! This is the in-process carrier of the core's runtime-language contract
@@ -38,9 +38,9 @@ use crate::{Capabilities, Error, ExtKind, Format, LanguageFailure, Span};
 
 // ── the description ────────────────────────────────────────────────────────
 
-/// What a language declares: the `Language` declarations of a compiled
-/// format, as data. See the core's `manifest.zig` for what each field means
-/// to the editor; the doc on each here says what it is, not why.
+/// What a language declares: the `Language` declarations of a compiled format,
+/// as data. See `rust/fig-kit/src/manifest.rs` for what each field means to
+/// the editor; the doc on each here says what it is, not why.
 ///
 /// This and the structs it holds are `#[non_exhaustive]`, since the
 /// contract gains fields as the core's does: a field appended here is a
@@ -1177,26 +1177,24 @@ fn registration(r: fig_core::Result<i32>) -> Result<Format, Error> {
     }))
 }
 
-/// Register one of fig's own languages, a `fig-kit` `Language` (its crate's `LANGUAGE`), and
-/// return the format of its first dialect. What each language crate's
-/// `register` is (`fig_yaml::register()`): the crate hands its language
-/// here. Registering one again returns the format it already has.
+/// Register one of fig's own languages, a `fig-kit` `Language` (its crate's
+/// `LANGUAGE`), and return the format of its first dialect. What each language
+/// crate's `register` is (`fig_yaml::register()`): the crate hands its
+/// language here. Registering one again returns the format it already has.
 pub fn register_core(lang: &'static dyn CoreLanguage) -> Result<Format, Error> {
     // Two threads registering at once: the second waits, then finds the
-    // first's (the lock each language library's `fig_<name>_register` took).
+    // first's.
     static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _held = LOCK.lock().unwrap_or_else(|p| p.into_inner());
     registration(registry::register_bundled(registry::global(), lang))
 }
 
 /// A [`Language`] as the core's `Language`, read off its [`Description`]
-/// once: what `fig_language_register` built from the vtable this crate
-/// handed it, and the calls the vtable's thunks made. Lives for the
-/// process, as a registration does.
+/// once. Lives for the process, as a registration does.
 struct Registration {
-    /// Asserted unwind-safe: every call into it runs under `catch_unwind`
-    /// (a panic is a refusal, as the C vtable's thunks made it), so a
-    /// `Document` or `Editor` over this language stays `UnwindSafe`.
+    /// Asserted unwind-safe: every call into it runs under `catch_unwind` (a
+    /// panic is a refusal), so a `Document` or `Editor` over this language
+    /// stays `UnwindSafe`.
     lang: AssertUnwindSafe<Box<dyn Language>>,
     name: &'static str,
     caps: manifest::Caps,
@@ -1220,8 +1218,8 @@ fn leak_bytes(s: &str) -> &'static [u8] {
     leak_str(s).as_bytes()
 }
 
-/// A declared string, which the core reads as C reads one: a NUL in it is
-/// refused, as it was when it crossed the ABI as a C string.
+/// A declared string. One with a NUL in it is refused, since the C ABI
+/// spells names and markers as C strings.
 fn checked(s: &str) -> Result<&str, Error> {
     match s.find('\0') {
         None => Ok(s),
@@ -1269,8 +1267,7 @@ fn delimiter(d: Option<&CommentDelimiter>) -> Result<Option<manifest::CommentDel
     }))
 }
 
-/// `s` as the core's syntax: the runtime registry's `syntaxOf`, every
-/// field as stated, a 0 byte as none.
+/// `s` as the core's syntax: every field as stated, a 0 byte as none.
 fn syntax_of(s: &Syntax) -> Result<manifest::Syntax, Error> {
     Ok(manifest::Syntax {
         comments: manifest::Comments {
@@ -1402,9 +1399,9 @@ impl Registration {
         })
     }
 
-    /// `fig_language_register`: the record's rules a core `Syntax` cannot
-    /// state (an editable language states a syntax), then the registry's
-    /// own validation and the harness over the samples.
+    /// Check the one rule the core's `Language` cannot state (an editable
+    /// language supplies a syntax), then run the registry's own validation
+    /// and the harness over the samples.
     fn register(self) -> fig_core::Result<i32> {
         registry::clear_refusal();
         let name = self.name;
@@ -1439,9 +1436,8 @@ impl Registration {
         }
     }
 
-    /// The vtable's `print` thunk over `ast` from `root`: the subtree's
-    /// table, stripped of comments when asked, as this crate's
-    /// [`NodeTable`], handed to the language with the C `PrintOptions`.
+    /// Print `ast` from `root`: the subtree's table, stripped of comments
+    /// when asked, handed to the language as this crate's [`NodeTable`].
     fn print_from(
         &self,
         dialect: manifest::Dialect,
@@ -1484,10 +1480,8 @@ impl Registration {
 
 // ── the language, as the core calls it ─────────────────────────────────────
 //
-// Each method is one of the vtable's thunks over the [`Language`] and the
-// runtime registry's reading of its answer. A panic in the language is
-// caught here and reported as a failure with the panic's message, as the
-// thunks did at the C boundary.
+// A panic in the language is caught here and reported as a failure, with
+// the panic's message where a parse or a render has one to give.
 
 fn panic_message(p: Box<dyn std::any::Any + Send>) -> LanguageError {
     let msg = p
@@ -1528,8 +1522,8 @@ impl CoreLanguage for Registration {
         self.samples
     }
 
-    /// The dialect's syntax, else the language's (the runtime registry's
-    /// `Language.syntax`), else none at all for a read-only format.
+    /// The dialect's syntax, else the language's, else none at all for a
+    /// read-only format.
     fn syntax(&self, dialect: manifest::Dialect) -> manifest::Syntax {
         if let Some(Some(s)) = self.dialect_syntax.get(dialect as usize) {
             return *s;
@@ -1544,7 +1538,7 @@ impl CoreLanguage for Registration {
 
     /// The language's parse, its table copied into the core's. A refusal is
     /// `RuntimeParseFailed`, its message and offset stated with
-    /// `set_parse_error` (the vtable's `ErrorInfo`).
+    /// `set_parse_error`.
     fn parse_table(
         &self,
         input: &[u8],
@@ -1587,8 +1581,7 @@ impl CoreLanguage for Registration {
     }
 
     /// One renderer call, when the description lists it. A refusal is the
-    /// language's words in `registry::last_refusal` and `RendererRefused`
-    /// (the runtime registry's `rendererError`).
+    /// language's words in `registry::last_refusal` and `RendererRefused`.
     fn render(
         &self,
         which: manifest::Renderer,
@@ -1631,7 +1624,7 @@ impl CoreLanguage for Registration {
                 Ok(())
             }
             Err(e) => {
-                // What the C `ErrorInfo`'s message buffer held.
+                // What a C `FigError`'s message buffer holds.
                 let bytes = &e.message.as_bytes()[..e.message.len().min(255)];
                 let text = String::from_utf8_lossy(bytes);
                 registry::refuse(if text.is_empty() {
@@ -1701,8 +1694,8 @@ impl CoreLanguage for Registration {
         self.render(manifest::Renderer::String, d, out, r)
     }
 
-    /// Whether the description lists the renderer (the vtable slot is
-    /// non-null), without asking the language.
+    /// Whether the description lists the renderer, without asking the
+    /// language.
     fn has_renderer(&self, _dialect: manifest::Dialect, which: manifest::Renderer) -> bool {
         self.has(which)
     }
@@ -1739,9 +1732,8 @@ impl CoreLanguage for Registration {
 
 // ── the node table, across ─────────────────────────────────────────────────
 
-/// `table` written into the core's table `t`, as the `fig_table_*` calls
-/// wrote it: every text copied into the table's buffer, and a side fact on
-/// a row that does not exist refused.
+/// `table` written into the core's table `t`: every text copied into the
+/// table's buffer, and a side fact on a row that does not exist refused.
 fn fill_table(t: &mut Table, table: &NodeTable) -> Result<(), LanguageError> {
     let oom = || LanguageError::new("out of memory filling the node table");
     let refused = || LanguageError::new("fig refused a node table fact");

@@ -1,5 +1,3 @@
-//! Port of languages/zon/src/printer.zig.
-//!
 //! ZON printer: renders a fig AST as Zig Object Notation.
 //!
 //! Container literals use `.{ ... }` with trailing commas (idiomatic ZON, as
@@ -13,7 +11,7 @@
 //! string.
 //!
 //! Best-effort, niche output:
-//!   * `number.raw` is emitted verbatim. When the AST came from ZON that is
+//!   * A finite `number.raw` is emitted verbatim. When the AST came from ZON that is
 //!     always valid; values minted by other formats are assumed decimal.
 //!
 //! Errors: ZON cannot represent a YAML alias (`UnresolvedAlias`; materialize
@@ -258,8 +256,8 @@ fn write_char_literal(w: &mut Vec<u8>, text: &[u8]) {
     w.push(b'\'');
 }
 
-/// Zig's `std.fmt.parseInt(u21, buf, base)`: an optional sign (a negative is
-/// only `-0`), `_` between digits, and no overflow past 21 bits.
+/// The integer `buf` spells in `base`: an optional sign (a negative is only
+/// `-0`), `_` between digits, and no overflow past 21 bits.
 fn parse_int_u21(buf: &[u8], base: u32) -> Option<u32> {
     if buf.is_empty() {
         return None;
@@ -339,7 +337,7 @@ fn write_indent(w: &mut Vec<u8>, depth: usize) {
     }
 }
 
-/// `std.mem.trim(u8, s, " \t")`.
+/// `s` without spaces and tabs at either end.
 fn trim_hs(s: &[u8]) -> &[u8] {
     let is_hs = |c: &u8| *c == b' ' || *c == b'\t';
     let start = s.iter().position(|c| !is_hs(c)).unwrap_or(s.len());

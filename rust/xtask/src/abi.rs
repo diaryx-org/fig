@@ -10,13 +10,12 @@
 //!     the `VTABLE_VERSION` both fig-capi's registry (which refuses any other)
 //!     and fig-lang-export's vtables (which write it) are compiled with;
 //!   * no surface — fig.h, the TypeScript binding, the Rust binding — states a
-//!     fixed format number again: every format is a registered language's
-//!     handle (6.0);
+//!     fixed format number: every format is a registered language's handle;
 //!   * fig.h's `FIG_EXT_*` (name and value), the TypeScript `ExtKind` (name and
 //!     value) and the Rust binding's `ExtKind` (name; its value is its order)
-//!     against the core's `ExtKind` in fig-kit, whose ordinal is the ABI value.
-//!     Once fig.h and both bindings stopped at `number_special` for a release
-//!     while `fig_node_extended` already returned the plist kinds after it.
+//!     against the core's `ExtKind` in fig-kit, whose ordinal is the ABI value:
+//!     a kind missing from one is one `fig_node_extended` returns and that
+//!     surface cannot name.
 //!
 //! Then the build: libfig (fig-capi as a staticlib, no language bundled) and
 //! the yaml and json languages' own libraries (fig-lang-export), copied under
@@ -244,8 +243,7 @@ pub fn run(args: &[String]) -> crate::Result {
     Ok(())
 }
 
-/// The failure lines, headed by one `abi-check: FAIL` as the old tool printed
-/// them, so a CI log reads the same.
+/// The failure lines, headed by one `abi-check: FAIL`.
 #[derive(Default)]
 struct Fail {
     failed: bool,

@@ -1,5 +1,5 @@
 // The JavaScript kit's rules — `/number`, `/datetime`, `/literal` and
-// `/json-string`, which answer through the Zig kit's WebAssembly module —
+// `/json-string`, which answer through the Rust kit's WebAssembly module —
 // held to the fixtures every binding's kit is held to
 // (`kit/testdata/rules/`).
 import { test } from "node:test";

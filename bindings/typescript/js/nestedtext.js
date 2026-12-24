@@ -10,10 +10,10 @@
 // an inline dict or list, read to the end of that line.
 //
 // The node table this builds is held row for row against the compiled
-// format — kinds, spans, `sep`, `marker` and comments alike — by `cargo
-// test --test twins nestedtext`, against the `*.table.json` beside every
-// fixture in `tests/fixtures/nestedtext/`; `fig lang table -i nestedtext`
-// prints that table for any input. The printer's bytes and the four
+// format — kinds, spans, `sep`, `marker` and comments alike — by
+// `test/twins.test.ts`, against the `*.table.json` beside every fixture in
+// `test/fixtures/nestedtext/`; `fig lang table -i nestedtext` prints that
+// table for any input. The printer's bytes and the four
 // editor renderers are held to the compiled format the same way.
 //
 // The refusals are the format's, worded here: every document the compiled
@@ -566,7 +566,7 @@ const language = {
     indent_unit: "    ",
     seq_item_marker: "- ",
   },
-  // The extension the Zig language claims: a file by that name reaches
+  // The extension the compiled language claims: a file by that name reaches
   // whichever of the two is registered.
   dialects: [{ name: "nestedtext", extensions: ["nt"], splice: "raw", empty_doc_seed: "", prints: { holds: {}, typed_scalars: false, null_at_root: true, char_as: "number" } }],
   samples: ["a: 1\nb:\n  - x\n  - y\n"],

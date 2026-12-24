@@ -1,5 +1,3 @@
-//! Port of src/cli/main.zig.
-//!
 //! Main entrypoint for `fig` CLI
 //! Design:
 //! fig <action> [action options] [--flags]
@@ -25,9 +23,7 @@ static LOG_MODE: OnceLock<Mode> = OnceLock::new();
 /// What reaches a user is written in the CLI's own voice — `error: …`,
 /// `warning: …`, `note: …`, coloured like every diagnostic `diag_report`
 /// prints — not a logger's `error(parseConfig): …`. A message's trailing
-/// newline (several `parse_config` messages carry one) is dropped so each
-/// message is one line. Debug lines exist only in a Zig Debug build, so a
-/// release Rust build writes none.
+/// newline is dropped so each message is one line.
 pub fn log(level: &str, color: Color, message: &str) {
     let mode = LOG_MODE.get().copied().unwrap_or(Mode::NoColor);
     let mut t = Terminal::new(Sink::Stderr, mode);
@@ -38,13 +34,13 @@ pub fn log(level: &str, color: Color, message: &str) {
     let _ = t.print(format_args!(": {body}\n"));
 }
 
-/// `std.log.err`, in the CLI's voice (see `log`).
+/// An `error: …` line (see `log`).
 #[macro_export]
 macro_rules! log_err {
     ($($arg:tt)*) => { $crate::log("error", $crate::fileio::Color::Red, &format!($($arg)*)) };
 }
 
-/// `std.log.warn`, in the CLI's voice (see `log`).
+/// A `warning: …` line (see `log`).
 #[macro_export]
 macro_rules! log_warn {
     ($($arg:tt)*) => { $crate::log("warning", $crate::fileio::Color::Yellow, &format!($($arg)*)) };
@@ -71,8 +67,8 @@ mod value_arg;
 // packages all ship under it (see docs/VERSIONING.md).
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-// The current marketing epoch (`epoch` in build.zig) — purely cosmetic, no
-// compatibility meaning; see `fig version`'s output.
+// The current marketing epoch — purely cosmetic, no compatibility
+// meaning; see `fig version`'s output.
 const EPOCH: &str = "Texas Everbearing";
 
 fn main() {

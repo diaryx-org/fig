@@ -1,5 +1,5 @@
-// The formats in `js/` (`@diaryx/fig/js/*`), each held to
-// the Zig language of the same name. The contract is the format and the
+// The formats in `js/` (`@diaryx/fig/js/*`), each held to the compiled
+// language of the same name. The contract is the format and the
 // tree, not the compiled parser's code or its messages:
 //
 //   * **table for table** — `test/fixtures/<dialect>/*` are documents, and
@@ -299,7 +299,7 @@ test("the figl twin renames a container on every line that names it, as figl doe
 });
 
 test("each twin keeps a replaced string's quote style, as its compiled format does", () => {
-  // The renderers' answers are the Zig languages' `renderString`'s, and the
+  // The renderers' answers are the compiled languages' `render_string`'s, and the
   // compiled CLI writes these same bytes.
   const cases: [string, string, string[], string, string][] = [
     ["yaml", 'LOG: "debug"\n', ["LOG"], "info", 'LOG: "info"\n'],

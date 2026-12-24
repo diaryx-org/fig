@@ -1,12 +1,9 @@
-//! Port of src/flat_strip.zig.
-//!
 //! Lossy-mode stripping for fig's three flat/shallow-only output formats —
-//! INI, dotenv, `.properties`: drop whatever their capability model can't
-//! hold at all before printing, so the printer never aborts a document
-//! partway through. Same warn-then-strip-then-print contract as
-//! `lossless.rs`'s `lossy_strip` (the CLI runs `diagnostics::analyze` first to
-//! warn, then this, exactly mirroring TOML's existing `null`-stripping path in
-//! `cli/actions.zig`'s `runGet`).
+//! INI, dotenv, `.properties`: drop whatever their capability model can't hold
+//! at all before printing, so the printer never aborts a document partway
+//! through. Same warn-then-strip-then-print contract as `lossless.rs`'s
+//! `lossy_strip` (the CLI runs `diagnostics::analyze` first to warn, then
+//! this).
 //!
 //! Kept as its own small pass rather than folded into `lossless::NativeKinds`/
 //! `lossy_strip` because the capability rule here is DEPTH-based (a mapping
@@ -16,13 +13,13 @@
 //! which have no nesting-depth limit at all. Reuses `lossless.rs`'s `Rows`
 //! — the table a rebuilding pass writes, with its `emit`/`carry`/`link` —
 //! rather than a third copy of that plumbing.
-//!
 //! The depth limit is the format's own declaration — `Caps.max_mapping_depth`
-//! — and the caller passes it in (`cli/parse_dispatch.zig`'s `flatStripDepth`
-//! reads it off the registry). `diagnostics.rs`'s `value_loss` reads the same
-//! field, so the warning pass reports exactly what this one removes (a `null`
-//! or a `sequence` at any depth; a `mapping` nested past the limit) without
-//! restating which formats are flat.
+//! — and the caller passes it in (`print_runtime` in
+//! `rust/fig-cli/src/parse_dispatch.rs` reads it off the registry).
+//! `diagnostics.rs`'s `value_loss` reads the same field, so the warning pass
+//! reports exactly what this one removes (a `null` or a `sequence` at any
+//! depth; a `mapping` nested past the limit) without restating which formats
+//! are flat.
 
 use crate::kit::ast::{KeyValue, Node, NodeId as Id, NodeKind, AST};
 use crate::lossless::{key_path, Rows};
@@ -42,9 +39,7 @@ fn is_unrepresentable(kind: &NodeKind<'_>, depth: usize, max_mapping_depth: usiz
 /// represent removed, plus the dot/`[i]` paths of what was dropped (for
 /// warnings — though the CLI's `diagnostics::analyze` pass, run first, already
 /// covers that). `ast` is `None` only when `root_id` ITSELF is unrepresentable
-/// (a bare array/`null` root, or a root mapping if the format somehow limited
-/// depth to less than 0 — never happens today, kept for shape parity with
-/// `lossless::StripResult`).
+/// (a bare array/`null` root).
 #[derive(Debug)]
 pub struct StripResult {
     pub ast: Option<AST>,

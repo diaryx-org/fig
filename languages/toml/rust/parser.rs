@@ -1,5 +1,3 @@
-//! Port of languages/toml/src/parser.zig.
-//!
 //! The parser turns a TOML-formatted `&[u8]` into the node table fig
 //! hands it, a row per node written through a `RowWriter`. A table is
 //! reopened by a later header or dotted line, so rows are written in the
@@ -10,7 +8,7 @@
 //! string (one with escapes) or a canonical number is the parser's own
 //! (`Text::Own`), copied into the table's buffer when its row is written.
 //!
-//! Errors (`ParserError`): the tokenizer's (`tokenizer::TOKENIZE_ERRORS`)
+//! Errors (`PARSER_ERRORS`): the tokenizer's (`tokenizer::TOKENIZE_ERRORS`)
 //! and `NotImplemented`, `UnexpectedToken`, `UnclosedString`, `BadEscape`,
 //! `InvalidUnicode`, `InvalidNumber`, `UnquotedString`, `InvalidDatetime`,
 //! `InvalidKey`, `DuplicateKey`, `TrailingContent`, `InvalidUtf8`.
@@ -55,8 +53,9 @@ pub const PARSER_ERRORS: &[&str] = &[
     "OutOfMemory",
 ];
 
-/// The teaching message for `code` — one sentence naming the fix, same
-/// contract as fig's `describe` (DESIGN.md "every diagnostic names the fix").
+/// The teaching message for `code`: one sentence naming the fix, the same
+/// contract as the other languages' `describe` (languages/figl/DESIGN.md:
+/// every diagnostic names the fix).
 pub fn describe(code: Error) -> &'static str {
     match code.name() {
         "NotImplemented" => "this TOML construct is not implemented by this parser",
@@ -80,8 +79,8 @@ pub fn describe(code: Error) -> &'static str {
     }
 }
 
-/// A short (few-word) noun phrase for `code` — for a caret annotation
-/// (`^ duplicate key/table`), same purpose as fig's `shortLabel`.
+/// A short (few-word) noun phrase for `code` — for a caret annotation (`^
+/// duplicate key/table`).
 pub fn short_label(code: Error) -> &'static str {
     match code.name() {
         "NotImplemented" => "not implemented",
@@ -1250,15 +1249,15 @@ fn append_unicode(out: &mut Vec<u8>, inner: &[u8], at: usize, n: usize) -> Resul
     if at + n > inner.len() {
         return Err(err!(BadEscape));
     }
-    // Zig's `parseInt(u21, …, 16)`.
+    // A codepoint fits 21 bits.
     let cp = zig_parse_int(&inner[at..at + n], 16, 0, (1 << 21) - 1).ok_or(err!(InvalidUnicode))?;
     unicode::encode_append(out, cp as u32).map_err(|_| err!(InvalidUnicode))?;
     Ok(at + n)
 }
 
-/// Zig's `std.fmt.parseInt` into an integer type whose range is
-/// `min..=max`: an optional sign, a radix prefix when `base` is 0, `_`
-/// between digits; `None` for a bad character or an overflow.
+/// The integer `buf` spells, when it is in `min..=max`: an optional sign, a
+/// radix prefix when `base` is 0, `_` between digits; `None` for a bad
+/// character or an overflow.
 fn zig_parse_int(buf: &[u8], base: u8, min: i128, max: i128) -> Option<i128> {
     if buf.is_empty() {
         return None;

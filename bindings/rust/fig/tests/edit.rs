@@ -29,8 +29,7 @@ fn editor_set_replaces_or_inserts() {
 #[test]
 fn editor_replace_quotes_when_needed() {
     let mut ed = Editor::open(b"title: Hello\n", by_name("yaml")).unwrap();
-    // A `Serialize` value goes in through `fig::to_value`, which is what the
-    // removed serde-sugar methods did for you.
+    // A `Serialize` value goes in through `fig::to_value`.
     ed.replace_value(
         &[Segment::Key("title")],
         fig::to_value("has: colon").unwrap(),
@@ -136,9 +135,8 @@ fn editor_reads_trailing_comment_on_a_block_collection_key() {
 #[test]
 fn editor_flow_item_owns_no_comment_of_its_parents() {
     // An item of a one-line array sits on `members`' line, so the block above
-    // that line — and the comment at its end — belong to `members`. The reads
-    // used to hand the parent's text back through the item, and
-    // `delete_leading_comments` used to remove it.
+    // that line — and the comment at its end — belong to `members`: a read
+    // through the item finds nothing, and a delete removes nothing.
     let src = "# above members\nmembers = [\"a\", \"b\"]\n";
     let item0 = [Segment::Key("members"), Segment::Index(0)];
 
@@ -372,7 +370,7 @@ fn fig_dialect_container_splices_render_flow_and_round_trip() {
         "{v:?}"
     );
 
-    // Whole-document serialization of a Map is unchanged (still block sections).
+    // Whole-document serialization of a Map writes block sections.
     let map = fig::Value::Map(vec![(
         fig::Value::Str("title".into()),
         fig::Value::Str("T".into()),
@@ -383,8 +381,8 @@ fn fig_dialect_container_splices_render_flow_and_round_trip() {
 #[test]
 fn fig_dialect_block_map_splices_with_the_width_knob() {
     // The `*_with` twin honors the layout knob: a block map value lands as a
-    // nested section under its key — the prov case
-    // that plain `set_value` (forced inline flow) could not express.
+    // nested section under its key, which plain `set_value` (forced inline
+    // flow) cannot express.
     use fig::SerializeOptions;
     let mut em = Editor::open(b"title = hi\n", by_name("figl")).unwrap();
     em.set_value_with(
@@ -439,9 +437,9 @@ fn json5_editor_delete_keeps_owned_line_comment_with_key() {
 #[test]
 fn toml_editor_renders_value_splice_as_toml_not_yaml() {
     // Splice text is rendered in the editor's own format. A replacement string
-    // value must come out quoted (`"b"`) for TOML; the previous hardcoded-YAML
-    // path emitted a bare `b`, which is not a valid TOML value and failed the
-    // reparse. Integers are format-invariant, so `port` exercises the plain path.
+    // value must come out quoted (`"b"`) for TOML: YAML's bare `b` is not a
+    // valid TOML value and would fail the reparse. Integers are
+    // format-invariant, so `port` exercises the plain path.
     let mut ed = Editor::open(b"[server]\nhost = \"a\"\nport = 1\n", by_name("toml")).unwrap();
     ed.replace_value(&[Segment::Key("server"), Segment::Key("host")], "b")
         .unwrap();
@@ -468,14 +466,13 @@ fn fig_dialect_editor_edits_in_place() {
     assert_eq!(ed.source().unwrap(), "title = old\nport = 9090\n");
 }
 
-// ── YAML container splices (regressions from downstream `set_meta_in_text`) ──
+// ── YAML container splices ──
 
 #[test]
 fn yaml_single_entry_map_sets_like_a_multi_entry_one() {
-    // A one-entry map renders `k: v`, which is shaped exactly like a scalar —
-    // so every splice path used to read it as one and fail, while the same call
-    // with two entries succeeded. Insert, nested insert, and replace must all
-    // treat it as the mapping it is.
+    // A one-entry map renders `k: v`, which is shaped exactly like a scalar.
+    // Insert, nested insert, and replace must all treat it as the mapping it
+    // is.
     use fig::Value;
     let one = || Value::Map(vec![(Value::Str("k".into()), Value::Str("v".into()))]);
 
@@ -526,7 +523,7 @@ fn yaml_block_value_into_a_flow_container_errs_instead_of_corrupting() {
     assert_eq!(ed.source().unwrap(), "title: t\na: {b: 1}\n");
 
     // A flow container the caller has to have written themselves is the only way
-    // to reach this now: ancestors `set` creates are block (see the test below).
+    // to reach this: ancestors `set` creates are block (see the test below).
     let mut ed = Editor::open(b"title: t\na: {}\n", by_name("yaml")).unwrap();
     let err = ed
         .set_value(&[Segment::Key("a"), Segment::Key("b")], seq())
@@ -568,7 +565,7 @@ fn yaml_set_vivifies_a_fresh_nested_path_as_block_containers() {
 
 #[test]
 fn yaml_flow_mapping_with_a_block_scalar_member_is_not_accepted_on_reparse() {
-    // The reparse safety net's own regression: `{b: - a}` must not parse as a
+    // The reparse safety net depends on this: `{b: - a}` must not parse as a
     // string, or every flow splice loses its rollback.
     assert!(fig::Document::parse(b"a: {b: - a}\n", by_name("yaml")).is_err());
     assert!(fig::Document::parse(b"a: [- x]\n", by_name("yaml")).is_err());
@@ -642,8 +639,8 @@ fn toml_container_ops_reach_a_table_the_key_ops_refuse() {
 fn toml_move_and_reorder_containers_where_the_key_ops_refuse() {
     let src = b"[a]\nx = 1\n[b]\ny = 2\n";
 
-    // `move_key` at a table path used to relocate the header alone, handing
-    // `x = 1` to whichever table landed above it; it now refuses.
+    // `move_key` at a table path refuses: relocating the header alone would
+    // hand `x = 1` to whichever table landed above it.
     let mut ed = Editor::open(src, by_name("toml")).unwrap();
     assert!(matches!(
         ed.move_key(&[Segment::Key("a")], &[Segment::Key("b")]),
@@ -684,9 +681,7 @@ fn container_ops_are_unsupported_where_the_key_ops_already_suffice() {
 
 #[test]
 fn editor_insert_takes_the_keys_name_and_spells_it_as_the_format_does() {
-    // JSON quotes and escapes it; TOML quotes it when it must. (ZON, where
-    // a string value is not a key at all, is off in the default feature
-    // set; the runtime twins hold it to `.name` there.)
+    // JSON quotes and escapes it; TOML quotes it when it must.
     let mut json = Editor::open(b"{\"a\": 1}", by_name("json")).unwrap();
     json.insert_value(&[], "k\"q", 2).unwrap();
     assert_eq!(json.source().unwrap(), "{\"a\": 1, \"k\\\"q\": 2}");
@@ -775,9 +770,9 @@ fn editor_nestedtext_takes_a_container_as_nested_entries() {
 
 #[test]
 fn json_reorder_keys_keeps_the_object_valid() {
-    // Every JSON object is a flow mapping, which `reorder_keys` used to refuse
-    // with `InvalidArgument`. It now moves the members and leaves each slot's
-    // comma where it was, so the member moved off the end gains one.
+    // Every JSON object is a flow mapping: `reorder_keys` moves the members
+    // and leaves each slot's comma where it was, so the member moved off the
+    // end gains one.
     let src = "{\n  \"name\": \"music\",\n  \"private\": true,\n  \"type\": \"module\"\n}\n";
     let mut ed = Editor::open(src.as_bytes(), by_name("json")).unwrap();
     ed.reorder_keys(&[], &["type", "private", "name"]).unwrap();

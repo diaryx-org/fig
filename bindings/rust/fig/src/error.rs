@@ -18,7 +18,6 @@ use crate::capi::{self, Status};
 /// the way was missing, not which segment, so the one path the binding could
 /// attach is the one the caller just passed.
 #[derive(Debug)]
-// `Number` is only constructed on the serde paths.
 #[cfg_attr(not(feature = "serde"), allow(dead_code))]
 #[non_exhaustive]
 pub enum Error {
@@ -170,9 +169,8 @@ impl ParseError {
     }
 
     /// A detail-free parse error for paths that have no `FigError` (a bare
-    /// `PARSE_ERROR` status). Its message is the whole sentence, so it prints
-    /// once: it used to be the same words `Display` puts in front of a
-    /// message, and read `failed to parse input: failed to parse input`.
+    /// `PARSE_ERROR` status). Its message is the whole sentence: it is the
+    /// words `Display` puts in front of a detail, which would print twice.
     pub(crate) fn generic() -> Self {
         Self::sentence(String::from("failed to parse input"))
     }

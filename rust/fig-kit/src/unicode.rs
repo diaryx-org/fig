@@ -1,6 +1,4 @@
-//! Port of kit/src/unicode.zig: helper functions for parsing Unicode sequences.
-//!
-//! A codepoint is Zig's `u21`, here a `u32`.
+//! Helper functions for parsing Unicode sequences.
 
 use crate::{Result, err};
 
@@ -18,7 +16,7 @@ pub fn is_surrogate(p: u32) -> bool {
 
 /// UTF-8 encode `codepoint` and append it to `out`. Rejects the surrogate range
 /// and out-of-range values (anything UTF-8 can't represent) as
-/// `error.InvalidCodepoint`. This is the shared tail of the JSON/YAML/TOML
+/// `InvalidCodepoint`. This is the shared tail of the JSON/YAML/TOML
 /// `\u`/`\U`/`\x` escape decoders, which differ only in how they *parse* the
 /// codepoint, not in how they emit it.
 ///
@@ -44,7 +42,7 @@ mod tests {
         encode_append(&mut out, 0x1D11E).unwrap(); // 𝄞
         assert_eq!(out, b"\xc3\xa9\xf0\x9d\x84\x9e");
         assert_eq!(encode_append(&mut out, 0xD800), Err(err!(InvalidCodepoint)));
-        // Past U+10FFFF: a u21 holds it, UTF-8 cannot.
+        // Past U+10FFFF, which UTF-8 cannot encode.
         assert_eq!(encode_append(&mut out, 0x110000), Err(err!(InvalidCodepoint)));
         assert_eq!(out, b"\xc3\xa9\xf0\x9d\x84\x9e");
     }

@@ -1,17 +1,15 @@
-//! Port of languages/json/src/printer.zig.
-//!
-//! Errors, by Zig name (`Error`): the writer's own, and
+//! Errors:
 //!
 //! - `UnresolvedAlias`: JSON cannot represent a YAML alias. A materialized
 //!   AST contains none (aliases are expanded to copied subtrees by
-//!   `yaml.materialize`), so reaching one here means an unmaterialized YAML
-//!   AST was handed to the JSON printer.
+//!   fig-core's `materialize`), so reaching one here means an unmaterialized
+//!   YAML AST was handed to the JSON printer.
 //! - `NonStringKey`: a sequence or mapping was used as an object key. See
 //!   `key` for what the printer does with the other key kinds and why.
 //! - `NonFiniteNumber`: a number whose value is infinity or NaN (`.inf` from
 //!   YAML, `inf` from TOML), which JSON and JSONC have no way to write. JSON5
 //!   writes it as `Infinity`/`NaN`. A JSON5 `NumberSpecial` scalar is not
-//!   this case: it degrades to a quoted string, as it always has.
+//!   this case: it degrades to a quoted string.
 
 use fig_kit::ast::{Comment, ExtKind, NodeId, NodeKind, SerializeOptions, Style, AST};
 use fig_kit::json_string;

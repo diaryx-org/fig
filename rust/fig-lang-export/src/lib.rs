@@ -1,5 +1,4 @@
-//! One of fig's languages as a library of its own, beside fig's: the port
-//! of `kit/src/c_language.zig` and `kit/src/wasm_language.zig`.
+//! One of fig's languages as a library of its own, beside fig's.
 //!
 //! - As a static library (`libfig_<name>.a`), linked beside `libfig.a` by a
 //!   C or Rust program: the one export `fig_<name>_register`

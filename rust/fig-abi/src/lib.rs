@@ -1,12 +1,10 @@
-//! fig.h's records, as `#[repr(C)]` Rust (`kit/src/abi.zig` and the
-//! `extern struct`s of `src/c_api.zig`), shared by fig's C library
+//! fig.h's records, as `#[repr(C)]` Rust, shared by fig's C library
 //! (`fig-capi`) and each language's own (`fig-lang-export`), which must not
-//! carry the other's exports. Field for field and in order, so
-//! a C caller and this library agree on every offset. A C `bool` a caller
-//! writes is read as a `u8` here — nonzero is true — so that no byte a
-//! caller hands over is an invalid Rust value. The node table's rows and
-//! side facts are fig-core's own (`fig_core::kit::table`), which are
-//! `#[repr(C)]` in fig.h's layout.
+//! carry the other's exports. Field for field and in order, so a C caller and
+//! this library agree on every offset. A C `bool` a caller writes is read as a
+//! `u8` here — nonzero is true — so that no byte a caller hands over is an
+//! invalid Rust value. The node table's rows and side facts are fig-core's own
+//! (`fig_core::kit::table`), which are `#[repr(C)]` in fig.h's layout.
 
 use core::ffi::{c_char, c_int, c_void};
 
@@ -64,11 +62,11 @@ pub struct FigError {
 }
 
 impl FigError {
-    /// `ErrorInfo.empty`: what fig hands a language's function to fill.
+    /// What fig hands a language's function to fill.
     pub const EMPTY: FigError =
         FigError { size: core::mem::size_of::<FigError>() as u32, code: 0, byte_offset: 0, line: 0, column: 0, message_len: 0, message: [0; 256] };
 
-    /// `ErrorInfo.text`: the message a language wrote.
+    /// The message a language wrote.
     pub fn text(&self) -> &[u8] {
         &self.message[..self.message_len.min(self.message.len())]
     }
@@ -346,7 +344,7 @@ const NO_DELIMITER: FigCommentDelimiter =
     FigCommentDelimiter { open: core::ptr::null(), close: core::ptr::null(), forbidden: core::ptr::null() };
 
 impl FigSyntax {
-    /// Every field's declared default (`SyntaxDesc`'s initializers).
+    /// Every field's default.
     pub const DEFAULT: FigSyntax = FigSyntax {
         size: core::mem::size_of::<FigSyntax>() as u32,
         comments: FigComments { line: NO_DELIMITER, trailing: NO_DELIMITER, block: NO_DELIMITER },
@@ -494,7 +492,7 @@ pub struct FigLanguageVTable {
 pub const FIG_DEPTH_NONE: c_int = -1;
 
 impl FigLanguageVTable {
-    /// Every field's declared default (`VTable`'s initializers).
+    /// Every field's default.
     pub const DEFAULT: FigLanguageVTable = FigLanguageVTable {
         version: 0,
         size: core::mem::size_of::<FigLanguageVTable>() as u32,
@@ -527,10 +525,10 @@ impl FigLanguageVTable {
 // SIZE-GATED READS
 // ============================================================================
 
-/// `abi.gated`: a `$T` read from the `$n` bytes at `$src`, a record its
-/// writer laid out with `sizeof == $n` — the prefix this `$T` shares with
-/// it, and `$default`'s value for every listed field past what the bytes
-/// cover. The caller states that `$src` is readable for `$n` bytes.
+/// A `$T` read from the `$n` bytes at `$src`, a record its writer laid out
+/// with `sizeof == $n` — the prefix this `$T` shares with it, and `$default`'s
+/// value for every listed field past what the bytes cover. The caller states
+/// that `$src` is readable for `$n` bytes.
 #[macro_export]
 macro_rules! gated {
     ($T:ty, $src:expr, $n:expr, $default:expr, [$($field:ident),* $(,)?]) => {{
@@ -551,7 +549,8 @@ macro_rules! gated {
     }};
 }
 
-/// `abi.requiredSize`: where the last field with no declared default ends.
+/// The smallest size each record may state: where its last required field
+/// ends.
 pub const VTABLE_REQUIRED: usize = core::mem::offset_of!(FigLanguageVTable, free_bytes) + core::mem::size_of::<Option<FigFreeBytesFn>>();
 pub const DIALECT_REQUIRED: usize = core::mem::offset_of!(FigDialectDesc, name) + core::mem::size_of::<*const c_char>();
 pub const SYNTAX_REQUIRED: usize = core::mem::offset_of!(FigSyntax, comments) + core::mem::size_of::<FigComments>();

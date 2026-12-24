@@ -1,5 +1,4 @@
-//! Port of kit/src/xml.zig: the XML tokenizer. Turns XML bytes into a list of
-//! `Token`s.
+//! The XML tokenizer. Turns XML bytes into a list of `Token`s.
 //!
 //! XML is mode-dependent: the same byte means different things in *content*
 //! (between tags) versus inside a *tag* (between `<name` and `>`). A space is
@@ -18,7 +17,7 @@
 //! Entity references (`&amp;`, `&#10;`) inside `char_data`/`attr_value` are left
 //! intact in the token span; the parser decodes them.
 //!
-//! Errors (`TokenizeError`):
+//! Errors:
 //!   * `UnclosedTag` — a start/end tag that never closed before end of input;
 //!   * `UnclosedAttributeValue` — an attribute value with no closing quote;
 //!   * `UnclosedComment` — a `<!--` with no `-->`;
@@ -289,7 +288,7 @@ impl<'a> Tokenizer<'a> {
     }
 }
 
-/// `std.mem.indexOf` for a non-empty needle.
+/// The index of a non-empty `needle` in `haystack`.
 fn index_of(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack.windows(needle.len()).position(|w| w == needle)
 }
@@ -299,10 +298,7 @@ fn is_space(c: u8) -> bool {
 }
 
 /// XML NameStartChar, ASCII subset plus any high byte (so UTF-8 names pass
-/// through without strict Unicode-class validation — deferred). `pub`: the
-/// printer reuses this exact grammar to validate a mapping key before emitting
-/// it as an element/attribute name, so the reader's and writer's notion of
-/// "valid Name" can never drift apart.
+/// through without strict Unicode-class validation).
 pub fn is_name_start(c: u8) -> bool {
     c.is_ascii_uppercase() || c.is_ascii_lowercase() || c == b'_' || c == b':' || c >= 0x80
 }

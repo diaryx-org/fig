@@ -1,5 +1,3 @@
-//! Port of kit/src/ast/builder.zig.
-//!
 //! Builder — programmatic construction of an AST, the write-path mirror of
 //! the read-path navigation helpers in `reader.rs`.
 //!

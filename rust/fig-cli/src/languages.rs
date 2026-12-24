@@ -1,5 +1,3 @@
-//! Port of src/cli/languages.zig.
-//!
 //! Languages the CLI did not compile in: the `languages.figl` configuration
 //! that names them, the helper runner that speaks to each as a child
 //! process, and the registration that makes one a `Format` every action
@@ -87,11 +85,9 @@ thread_local! {
 
 /// Called once from `main` before `parse_config`, which is where names and
 /// extensions are resolved: the languages this binary carries, registered
-/// before anything looks one up (Zig's `ensureBundled`). Once per process;
-/// a refusal stops at the language refused, as Zig's `registerAll(...)
-/// catch {}` does. The WASI build made for a host (`wasi-host`) carries
-/// none: its host serves every format, as Zig's `-Dwasi-host=true` build
-/// with no format compiled in is.
+/// before anything looks one up. Once per process; a refusal stops at the
+/// language refused. The WASI build made for a host (`wasi-host`) carries
+/// none: its host serves every format.
 pub fn init() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
@@ -117,11 +113,11 @@ const BUNDLED: [&'static dyn Language; 10] = [
     &fig_nestedtext::LANGUAGE,
 ];
 
-// ── the languages fig ships (Zig's `fig.bundle`) ───────────────────────────
+// ── the languages fig ships ────────────────────────────────────────────────
 
 /// Every language fig ships, in the registry order of `LIST_ROWS`, with the
-/// dialects and extensions each declares — what Zig's `fig.bundle` knows at
-/// compile time of the languages a build leaves out.
+/// dialects and extensions each declares, for what a build says of the
+/// languages it leaves out.
 const SHIPPED: [(&str, &[&str], &[&str]); 10] = [
     ("json", &["json", "jsonc", "json5"], &["json", "jsonc", "json5"]),
     ("yaml", &["yaml"], &["yaml", "yml"]),
@@ -135,21 +131,20 @@ const SHIPPED: [(&str, &[&str], &[&str]); 10] = [
     ("nestedtext", &["nestedtext"], &["nt"]),
 ];
 
-/// Whether this build bundles the language `name` (Zig's comptime
-/// `bundles`): the global registry has it, registered with the bundle.
+/// Whether this build bundles the language `name`: the global registry has it,
+/// registered with the bundle.
 fn bundles(name: &str) -> bool {
     debug_assert!(registry::list_has(name));
     registry::global().entry_by_name(name).is_some_and(|e| e.language.first_index == e.index as usize)
 }
 
-/// Every dialect fig ships, bundled or not (`bundle.all_dialects`).
+/// Every dialect fig ships, bundled or not.
 pub fn all_dialects() -> Vec<&'static str> {
     debug_assert_eq!(SHIPPED.len(), LIST_ROWS.len());
     SHIPPED.iter().flat_map(|r| r.1.iter().copied()).collect()
 }
 
-/// `all_dialects`, less the languages this build does not bundle
-/// (`bundle.dialect_names`).
+/// `all_dialects`, less the languages this build does not bundle.
 pub fn dialect_names() -> Vec<String> {
     SHIPPED.iter().filter(|r| bundles(r.0)).flat_map(|r| r.1.iter().map(|d| d.to_string())).collect()
 }

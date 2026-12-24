@@ -1,14 +1,13 @@
-//! Port of src/contract/contract_test.zig: every bundled language, reached
-//! through the contract alone — registered under its dialects prefixed `c-`
-//! (Zig's `contract.VTable(L, "c-")`; here a `Language` that forwards to the
-//! compiled one), held by registration to the harness on its own samples, and
-//! then read alike: the table a parse through the registry fills is the
-//! table its own parse records, row for row.
+//! Every bundled language, reached through the contract alone — registered
+//! under its dialects prefixed `c-`, by a `Language` that forwards to the
+//! compiled one, held by registration to the harness on its own samples, and
+//! then read alike: the table a parse through the registry fills is the table
+//! its own parse records, row for row.
 //!
-//! Beyond the Zig file: the same languages served over the helper wire
-//! in-process (`Served`, which answers as `fig::helper::serve` would), so
-//! every bundled language's description, tables, prints and renderers cross
-//! `wire.rs` both ways and read back as the compiled format does.
+//! Then the same languages served over the helper wire in-process (`Served`,
+//! which answers as `fig::helper::serve` would), so every bundled language's
+//! description, tables, prints and renderers cross `wire.rs` both ways and
+//! read back as the compiled format does.
 
 use std::sync::Arc;
 
@@ -41,7 +40,7 @@ fn table_json(doc: &Document) -> String {
 // ── the contract, prefixed ─────────────────────────────────────────────────
 
 /// A compiled language under its own declarations, every dialect row named
-/// `<prefix><name>`: what `contract.VTable(L, prefix)` registers.
+/// `<prefix><name>`.
 struct Prefixed {
     inner: &'static dyn Language,
     name: &'static str,

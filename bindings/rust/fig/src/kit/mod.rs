@@ -5,8 +5,8 @@
 //! binding's to the same answers.
 //!
 //! The **rules** have one right answer, which fig's own languages give, so
-//! they are the core kit's own code (`fig-kit`, re-exported as `fig-core`'s `kit`: the Rust port of
-//! the Zig kit), called directly:
+//! they are the core kit's own code (`fig-kit`, re-exported as `fig-core`'s
+//! `kit`), called directly:
 //!
 //! * [`number`]: how a number's lexeme is spelled for a format;
 //! * [`datetime`]: which datetime a bare token is;
@@ -25,7 +25,7 @@
 //!   offsets, and a cursor over a token list;
 //! * [`grammar`]: combinators over the scanner that write the table as they
 //!   match, so a format is a description;
-//! * [`print`]: the table a `print` receives, indexed by node, and a writer
+//! * [`mod@print`]: the table a `print` receives, indexed by node, and a writer
 //!   that knows the print options.
 
 pub mod grammar;
@@ -182,7 +182,7 @@ pub mod number {
 /// `2024-01-02T12:30:00` and `2024-01-02T12:30:00+01:00` as typed scalars,
 /// and validate them the same way: a real calendar date, a time of day with
 /// an optional fraction, an offset within a day. What differs per format is
-/// only what is allowed, which is [`Options`].
+/// only what is allowed, which is [`Options`](datetime::Options).
 pub mod datetime {
     use crate::ExtKind;
     use fig_core::kit::datetime as core_datetime;

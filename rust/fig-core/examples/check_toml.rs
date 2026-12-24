@@ -1,7 +1,6 @@
-//! Differential check for the TOML port: for each file given, parse it with
-//! the Rust TOML language and print either the reprint (parse, then `print`
-//! in the same dialect with default `SerializeOptions`) or the parse error's
-//! Zig name.
+//! For each file given, parse it with the TOML language and print either the
+//! reprint (parse, then `print` in the same dialect with default
+//! `SerializeOptions`) or the parse error's name.
 //!
 //! Usage: `check_toml [--spec 1.0|1.1] [--width N] [--canon | --table] <file>...`
 //!
@@ -233,7 +232,7 @@ fn run(path: &str, dialect: Dialect, options: &SerializeOptions, canon: bool, as
     }
     let mut report = ParseReport::default();
     let mut doc = LANGUAGE.parse_with_report(&input, dialect, &mut report).map_err(|e| {
-        // The name, the teaching message the Zig CLI prints, and where.
+        // The name, the parser's message, and where.
         let at = report.errors.first().map(|d| {
             let loc = fig_core::kit::parse_diagnostic::locate_offset(&input, d.offset);
             format!("{}:{}", loc.line, loc.column)

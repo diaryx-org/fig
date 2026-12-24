@@ -1,8 +1,8 @@
-//! Port of kit/src/kit.zig: what fig's languages share — the node table,
-//! the AST, `Document`, the `Language` trait and the shared rules — and
-//! fig's error type ([`Error`], [`Result`], [`err!`]). fig's core
-//! (`fig-core`, which re-exports this crate as `fig_core::kit`) and each
-//! language crate (`fig-json`, …) build on it; it depends on nothing.
+//! What fig's languages share — the node table, the AST, `Document`, the
+//! `Language` trait and the shared rules — and fig's error type ([`Error`],
+//! [`Result`], [`err!`]). fig's core (`fig-core`, which re-exports this crate
+//! as `fig_core::kit`) and each language crate (`fig-json`, …) build on it;
+//! it depends on nothing.
 
 pub mod error;
 
@@ -35,8 +35,8 @@ pub mod yaml_schema;
 pub mod describe_json;
 pub mod ast;
 
-/// `kit.zig`'s `eql`: slices of equal length with equal elements, by the
-/// element type's own equality (Zig's dispatches to an `eql` method).
+/// Slices of equal length with equal elements, by the element type's own
+/// equality.
 pub fn eql<T: PartialEq>(a: &[T], b: &[T]) -> bool {
     a == b
 }

@@ -1,5 +1,3 @@
-//! Port of languages/plist/src/edit.zig.
-//!
 //! plist-specific editing helpers for the editor.
 //!
 //! The generic span-splice engine lives in core's editor; this module holds
@@ -16,7 +14,7 @@
 //!   - `render_value`: the crux. A CLI value string (`fig set app.plist
 //!     k=42`) has no plist meaning until it's wrapped in a typed element. We
 //!     reuse the `.fig` dialect's own literal-else-string classifier — the
-//!     engine's `literalOf`, handed in as `Literal` — to pick the type —
+//!     engine's `literal_of`, handed in as `Literal` — to pick the type —
 //!     `true`/`false` → `<true/>`/`<false/>`, integer → `<integer>`, float →
 //!     `<real>`, any datetime shape → `<date>`, everything else → `<string>`
 //!     (XML-escaped). `null` has no plist type (`NullUnsupported`). A value
@@ -37,7 +35,7 @@
 //! (recorded by `parser.rs`) covers both the key and value lines, so the
 //! generic line-based delete removes the entry cleanly, owned `<!-- -->`
 //! block and all. And `<!-- … -->` is declared as a `CommentDelimiter` pair
-//! in `mod.rs`, so the generic leading and trailing comment ops write and
+//! in `lib.rs`, so the generic leading and trailing comment ops write and
 //! strip it themselves. No plist branch needed for any of them.
 
 use super::Type;
@@ -57,7 +55,7 @@ pub fn render_value(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result
     if !t.is_empty() && t[0] == b'<' {
         // Explicit element (or element tree): the caller has spelled the
         // plist syntax themselves — splice it as-is. Reparse validates it; a
-        // bogus `<foo` rolls back via `replaceAtSpan`.
+        // bogus `<foo` rolls back via `replace_at_span`.
         out.extend_from_slice(t);
         return Ok(());
     }
@@ -107,7 +105,7 @@ fn append_escaped(out: &mut Vec<u8>, s: &[u8]) {
 /// and value at the same indent (matching the printer's layout). The first
 /// line's indent is the engine's; `r.value` has been through `render_value`,
 /// and a container's further lines (a `<dict>` fragment's entries and close
-/// tag) are moved under `indent` as well. See the editor's `writeEntry`.
+/// tag) are moved under `indent` as well. See the editor's `write_entry`.
 pub fn render_entry(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<()> {
     let indent = r.indent;
     let key = r.key;
@@ -130,7 +128,7 @@ pub fn render_entry(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result
 
 /// A renamed key: `<key>new_key</key>`, escaped. A key's span is the whole
 /// element, so a bare name spliced over it would drop the tags. See the
-/// editor's `replaceKeyAtPath`.
+/// editor's `replace_key_at_path`.
 pub fn render_key(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<()> {
     out.extend_from_slice(b"<key>");
     append_escaped(out, r.key);
@@ -138,7 +136,7 @@ pub fn render_key(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<(
     Ok(())
 }
 
-/// `std.mem.trim(u8, s, set)`.
+/// `s` without the leading and trailing bytes that are in `set`.
 fn trim<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     let start = s.iter().position(|c| !set.contains(c)).unwrap_or(s.len());
     let end = s.iter().rposition(|c| !set.contains(c)).map_or(start, |e| e + 1);

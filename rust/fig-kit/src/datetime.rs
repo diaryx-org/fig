@@ -1,5 +1,4 @@
-//! Port of kit/src/datetime.zig: shared RFC-3339-style date/time validation
-//! and classification.
+//! Shared RFC-3339-style date/time validation and classification.
 //!
 //! TOML datetimes and YAML 1.1 `!!timestamp` scalars share the same lexical
 //! core — `YYYY-MM-DD`, an optional `T`/`t`/space separator, `HH:MM:SS[.frac]`,
@@ -8,7 +7,7 @@
 //! first four members line up with `Kind`); this module stays AST-free so it
 //! remains a leaf utility.
 //!
-//! `classify` is total: it returns `error.InvalidDatetime` for anything that is
+//! `classify` is total: it returns `InvalidDatetime` for anything that is
 //! not a well-formed datetime. That lets a parser use it two ways — to validate
 //! a token it already believes is a datetime (TOML), or to *probe* an arbitrary
 //! plain scalar and treat the error as "not a timestamp" (YAML). Because of the
@@ -22,7 +21,7 @@ use crate::{Result, err};
 
 /// Which datetime shape a string resolved to. Mirrors the first four members of
 /// the AST `ExtKind`, kept independent so this leaf utility doesn't depend on
-/// the AST. The discriminants are `FIG_EXT_*` (kit/src/rules.zig).
+/// the AST. The discriminants are `fig.h`'s `FIG_EXT_*`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Kind {
@@ -50,7 +49,7 @@ impl Default for Options {
 }
 
 /// `Options` as `FIG_DATETIME_*` bits: minute precision, then a time with no
-/// date. From kit/src/rules.zig.
+/// date.
 pub fn options(bits: u32) -> Options {
     Options { allow_minute_precision: bits & 1 != 0, allow_time_only: bits & 2 != 0 }
 }

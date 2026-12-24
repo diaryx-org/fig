@@ -1,6 +1,6 @@
-//! The wasm module's half of the runtime-language carrier (`src/wasm_host.zig`):
-//! a language whose functions are JavaScript, or a language in a
-//! WebAssembly module of its own, registered from the TypeScript binding.
+//! The wasm module's half of registering a runtime language: one whose
+//! functions are JavaScript, or one in a WebAssembly module of its own,
+//! registered from the TypeScript binding.
 //!
 //! The binding cannot hand the module a C function pointer, so such a
 //! language is fig-core's helper wire over a wasm import, `fig_host.call`

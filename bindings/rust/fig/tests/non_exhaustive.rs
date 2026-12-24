@@ -1,11 +1,10 @@
 //! The public types that grow are `#[non_exhaustive]` or opaque (`Format`), so a
 //! new format, status, diagnostic, or render knob is a minor release rather
-//! than a major one. This
-//! file is an EXTERNAL crate, so it sees exactly what a downstream sees — its job
-//! is to prove the sweep locked nobody out: every option field is still settable,
-//! every value is still constructible, and every returned field is still readable.
-//! If a future field/variant has no way to reach it from here, this test is where
-//! that shows up.
+//! than a major one. This file is an EXTERNAL crate, so it sees exactly what a
+//! downstream sees: every option field is settable, every value is
+//! constructible, and every returned field is readable. If a future
+//! field/variant has no way to reach it from here, this test is where that
+//! shows up.
 
 mod common;
 

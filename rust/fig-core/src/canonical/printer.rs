@@ -1,8 +1,6 @@
-//! Port of src/canonical/printer.zig.
-//!
-//! The canonical-form printer: a total, 1:1 text encoding of the AST.
-//! (Formerly "native"; the human-facing `fig` authoring dialect is separate — see
-//! languages/figl/DESIGN.md.)
+//! The canonical-form printer: a total, 1:1 text encoding of the AST. (The
+//! human-facing figl authoring dialect is separate — see
+//! `languages/figl/DESIGN.md`.)
 //!
 //! Unlike the format printers (JSON/YAML/TOML/ZON), this one is a *bijection*
 //! with the AST — every `NodeKind` arm and the YAML reference layer (anchors,
@@ -160,8 +158,9 @@ impl Printer<'_> {
             self.out.extend_from_slice(name);
             self.out.push(b' ');
         }
-        // A `.text` tag prints verbatim (leading `!` included, e.g. `!!str`); a
-        // normalized `.kind` tag (fig/builder origin) prints as its core shorthand.
+        // A `.text` tag prints verbatim (leading `!` included, e.g. `!!str`);
+        // a normalized `.kind` tag (figl/builder origin) prints as its core
+        // shorthand.
         if let Some(tag) = a.tag_of(id) {
             let spelled: &[u8] = match tag {
                 Tag::Text(t) => t,
@@ -270,8 +269,9 @@ impl Printer<'_> {
         }
     }
 
-    /// Render one comment in native syntax: `// text` for a line comment, `/* text
-    /// */` for a block. Mirrors the marker set the canonical parser accepts.
+    /// Render one comment in canonical syntax: `// text` for a line comment,
+    /// `/* text */` for a block. Mirrors the marker set the canonical parser
+    /// accepts.
     fn write_comment(&mut self, c: &Comment<'_>) {
         match c.style {
             Style::Line => {
@@ -298,11 +298,11 @@ impl Printer<'_> {
     }
 }
 
-/// Classify a numeric lexeme the same way the JSON parser's `getNumber` does, so
-/// a bare number round-trips to the same `kind`. Hex (`0x…`) is an integer; a
-/// dot or an `e`/`E` exponent makes it a float; otherwise integer. Total (never
-/// errors): a malformed lexeme that can't come from a printer is treated as the
-/// nearest of the two.
+/// Classify a numeric lexeme the same way the JSON parser's `get_number` does,
+/// so a bare number round-trips to the same `kind`. Hex (`0x…`) is an integer;
+/// a dot or an `e`/`E` exponent makes it a float; otherwise integer. Total
+/// (never errors): a malformed lexeme that can't come from a printer is
+/// treated as the nearest of the two.
 pub fn implied_number_kind(raw: &[u8]) -> NumberKind {
     let body = if !raw.is_empty() && (raw[0] == b'+' || raw[0] == b'-') { &raw[1..] } else { raw };
     if body.len() >= 2 && body[0] == b'0' && (body[1] == b'x' || body[1] == b'X') {
@@ -317,8 +317,8 @@ pub fn implied_number_kind(raw: &[u8]) -> NumberKind {
     NumberKind::Integer
 }
 
-// Strings are quoted/escaped by the shared `json_string::write_quoted` (the native
-// parser's escape decoder accepts exactly that set).
+// Strings are quoted/escaped by the shared `json_string::write_quoted` (the
+// canonical parser's escape decoder accepts exactly that set).
 
 #[cfg(test)]
 mod tests {

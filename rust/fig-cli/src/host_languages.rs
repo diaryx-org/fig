@@ -1,5 +1,3 @@
-//! Port of src/cli/host_languages.zig.
-//!
 //! Languages the CLI's host serves, in the WASI build: `@diaryx/fig-wasi`'s
 //! `bin/fig.mjs` runs the CLI under Node and holds `@diaryx/fig`'s
 //! JavaScript languages, and a format this build did not compile in is
@@ -11,8 +9,8 @@
 //! and `call` carries the wire to it (`fig_core::host`). A response is
 //! written into this module's memory through the `fig_alloc` export below.
 //! A host that does not provide the imports cannot instantiate this module,
-//! so only a build for one asks: a WASI build with the `wasi-host` feature
-//! (Zig's `-Dwasi-host=true`). Every other build answers nothing.
+//! so only a build for one asks: a WASI build with the `wasi-host` feature.
+//! Every other build answers nothing.
 
 use std::sync::Arc;
 

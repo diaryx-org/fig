@@ -1,5 +1,3 @@
-//! Port of kit/src/scanner.zig.
-//!
 //! A cursor over a parse's input whose position is a byte offset, so every
 //! span it hands out is already the table's. Nothing here advances on a
 //! miss. The scanner every kit has — the JavaScript kit's `Scanner`, Rust's
@@ -99,8 +97,7 @@ impl<'a> Scanner<'a> {
     }
 }
 
-/// `std.mem.indexOf`: the first offset of `needle` in `haystack` (0 for an
-/// empty needle).
+/// The first offset of `needle` in `haystack` (0 for an empty needle).
 fn index_of(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.is_empty() {
         return Some(0);

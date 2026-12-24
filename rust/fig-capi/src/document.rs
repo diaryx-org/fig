@@ -319,9 +319,8 @@ pub unsafe extern "C" fn fig_document_resolve_aliases(
 // SERIALIZE OPTIONS
 // ============================================================================
 
-/// `serializeOptionsOf` and `losslessRequested`, as the options fig-core
-/// takes: each field read only when the caller's `size` covers it, else
-/// its default. `None` for a null pointer, the defaults.
+/// The options fig-core takes: each field read only when the caller's `size`
+/// covers it, else its default. `None` for a null pointer, the defaults.
 ///
 /// # Safety
 ///
@@ -401,8 +400,8 @@ pub unsafe extern "C" fn fig_document_serialize(
 // DIAGNOSTICS
 // ============================================================================
 
-/// `writeWarning`: `w` into the caller's `FigWarning`, each field its
-/// `size` covers. The pointers borrow `w`'s storage.
+/// `w` into the caller's `FigWarning`, each field its `size` covers. The
+/// pointers borrow `w`'s storage.
 ///
 /// # Safety
 ///

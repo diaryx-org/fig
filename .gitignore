@@ -3,8 +3,7 @@
 **/.DS_STORE
 *.wasm
 # The Diaryx app's historica store for this checkout: snapshots of the working
-# tree as it stood, which can hold whatever was in it — the app's publish
-# secrets once did.
+# tree as it stood, which can hold whatever was in it, secrets included.
 history/
 # The licence texts (and the `fig` crate's README) `cargo xtask vendor`
 # copies in from the repo root for each published crate, and for each

@@ -1,7 +1,5 @@
-//! Port of languages/dotenv/src/parser.zig.
-//!
 //! The parser turns a dotenv-formatted `&[u8]` into the node table fig hands
-//! it, a row per node (`RowWriter`, through `kit/flat_map.rs`).
+//! it, a row per node (`RowWriter`, through `fig_kit::flat_map`).
 //!
 //! Shape: a single flat root mapping, `KEY = value` per entry — dotenv has no
 //! sections (unlike INI) and no dotted/nested keys. Every value is a string
@@ -11,9 +9,9 @@
 //! (bash-export style) is recognized and discarded: see `parse_key_value`.
 //!
 //! A repeated key silently keeps the LAST value at the FIRST-seen position
-//! (see `kit/flat_map.rs`'s `put_entry`, `Overwrite`) and raises a
-//! `duplicate_key` warning, exactly like INI/`.properties` — real,
-//! parseable content, but likely an authoring mistake.
+//! (see `flat_map::put_entry`, `Overwrite`) and raises a `DuplicateKey`
+//! warning, exactly like INI/`.properties` — real, parseable content, but
+//! likely an authoring mistake.
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -30,7 +28,7 @@ use fig_kit::span::Span;
 use fig_kit::table::{self, Table};
 use fig_kit::{Error, Result};
 
-/// `ParseError`: the names the parser itself raises.
+/// The names the parser itself raises.
 pub const PARSE_ERRORS: &[&str] = &["UnexpectedToken", "MissingEquals", "BadEscape", "DuplicateKey", "InvalidUtf8"];
 
 /// A long, teaching message for `code`.
@@ -503,7 +501,7 @@ fn normalize_crlf(s: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Zig's `std.mem.trim`: `s` without any of `set` at either end.
+/// `s` without any of `set` at either end.
 fn trim<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     let mut a = 0;
     let mut b = s.len();

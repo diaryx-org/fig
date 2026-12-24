@@ -1,8 +1,6 @@
-//! Port of src/serialize.zig.
-//!
-//! Serialization: the `serialize*` entry points, which print a tree as
-//! core's canonical form or through a registered language's printer. The
-//! options and errors a printer takes are the kit's (`kit/ast/options.rs`).
+//! Serialization: the `serialize*` entry points, which print a tree as core's
+//! canonical form or through a registered language's printer. The options and
+//! errors a printer takes are the kit's (`rust/fig-kit/src/ast/options.rs`).
 //!
 //! # Public API
 //!
@@ -21,19 +19,19 @@
 //! pub fn serialize_node_with(ast: &AST, out: &mut Vec<u8>, target: &Target, id: NodeId, options: &SerializeOptions) -> Result<()>;
 //! ```
 //!
-//! Output is appended to `out`. Canonical output is the whole document with
-//! a trailing newline (`serialize_with`), or the bare subtree with none
+//! Output is appended to `out`. Canonical output is the whole document with a
+//! trailing newline (`serialize_with`), or the bare subtree with none
 //! (`serialize_node_with`); a canonical print that fails (`NestingTooDeep`)
-//! leaves what it wrote before the failure in `out`, as Zig's streaming
-//! writer does. A language's print writes nothing on failure.
+//! leaves what it wrote before the failure in `out`. A language's print writes
+//! nothing on failure.
 //!
-//! Errors (the `SerializeError` names): a language's refusal keeps its name
-//! when it is one of `NullUnsupported`, `NonStringKey`,
-//! `UnrepresentableRoot`, `UnsupportedValue`, `InvalidKey`,
-//! `NonFiniteNumber`, `UnresolvedAlias`, `NestingTooDeep`,
-//! `UnexpectedNodeKind`; `FormatDisabled` for a language that does not
-//! serialize; `WriteFailed` for `OutOfMemory`; and `PrintRefused` for any
-//! other (a printer's own error name, `RuntimePrintFailed`, a table error).
+//! Errors: a language's refusal keeps its name when it is one of
+//! `NullUnsupported`, `NonStringKey`, `UnrepresentableRoot`,
+//! `UnsupportedValue`, `InvalidKey`, `NonFiniteNumber`, `UnresolvedAlias`,
+//! `NestingTooDeep`, `UnexpectedNodeKind`; `FormatDisabled` for a language
+//! that does not serialize; `WriteFailed` for `OutOfMemory`; and
+//! `PrintRefused` for any other (a printer's own error name,
+//! `RuntimePrintFailed`, a table error).
 
 use std::sync::Arc;
 
@@ -81,7 +79,7 @@ impl Target {
 }
 
 /// `ast`, or a comment-stripped copy of it when `options.strip_comments` is
-/// set (Zig's `commentView`, a view that blanks the comment lists).
+/// set.
 fn comment_view<'a>(ast: &'a AST, options: &SerializeOptions, buf: &'a mut Option<AST>) -> &'a AST {
     if !options.strip_comments {
         return ast;

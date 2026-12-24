@@ -1,5 +1,3 @@
-//! Port of src/materialize.zig.
-//!
 //! Materialization: collapse a document's reference/annotation layer (aliases,
 //! merge keys, tags, anchors) into the universal core AST, so a printer for a
 //! format without one — or any consumer that wants concrete data — never has
@@ -25,8 +23,8 @@
 //! The third mode, `Keep`, collapses only the reference half: every tag rides
 //! along on its node's copy, unapplied and unchecked, with the `%TAG`
 //! directives that spell it. It is what a binding reads values through
-//! (`fig_document_resolve_aliases`), which follows an alias but has never
-//! applied a tag.
+//! (`fig_document_resolve_aliases`), which follows an alias but applies no
+//! tag.
 //!
 //! The pass writes its tree as rows, into a table with no source, so the
 //! result owns its strings: every text is copied into its own buffer, and it
@@ -390,11 +388,12 @@ impl<'a> Materializer<'a> {
         Ok(())
     }
 
-    /// Keep an applied core SCALAR tag on the output node as a normalized `.kind`
-    /// type tag, so a tag-aware target re-surfaces it (fig `: int =`, canonical
-    /// `!!int`), while JSON/TOML/ZON ignore it (the value is already concrete).
-    /// A custom/collection tag is not carried — it was already applied
-    /// (collections) or errored/dropped (custom) by `apply_scalar_tag`.
+    /// Keep an applied core SCALAR tag on the output node as a normalized
+    /// `.kind` type tag, so a tag-aware target re-surfaces it (figl `: int =`,
+    /// canonical `!!int`), while JSON/TOML/ZON ignore it (the value is already
+    /// concrete). A custom/collection tag is not carried — it was already
+    /// applied (collections) or errored/dropped (custom) by
+    /// `apply_scalar_tag`.
     fn carry_scalar_tag(&mut self, src_id: NodeId, new_id: NodeId) -> Result<()> {
         if self.mode == TagMode::Keep {
             return self.keep_tag(src_id, new_id);

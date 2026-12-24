@@ -10,22 +10,20 @@ name = CI
 #   * typescript  — build + test the TypeScript/npm binding (bindings/typescript).
 #   * wasi        — build + test the fig-wasi npm package (bindings/wasi).
 #
-# These were once three separate workflows (ci.figl, ci-rust.figl, ci-npm.figl)
-# so each binding could be re-triggered on its own; they were merged back into
-# this single workflow so a push shows one CI status rather than three. The jobs
-# still run independently and in parallel (no `needs` between them) — a slow or
-# failing binding job doesn't hold up the others — but they now share one
-# workflow run and one concurrency group, so a newer push cancels the whole set.
+# One workflow, so a push shows one CI status. The jobs run independently and
+# in parallel (no `needs` between them) — a slow or failing binding job doesn't
+# hold up the others — but share one workflow run and one concurrency group, so
+# a newer push cancels the whole set.
 on
 > workflow_dispatch = {}
 > push.branches = [main]
 > pull_request.branches = [main]
 
 # A newer push to the same branch/PR supersedes any in-flight run — the whole
-# workflow (every job below), since they now share this one group.
+# workflow (every job below), since they share this one group.
 concurrency = { group = "ci-${{ github.ref }}", cancel-in-progress = true }
 
-# The name is the check's, which predates ship; it runs `ship ci` now.
+# The name is the check's; what it runs is `ship ci`.
 jobs.check
 > name = Rust — cargo xtask ci
 > runs-on = ubuntu-latest
@@ -59,8 +57,7 @@ jobs.check.steps[]
 # The `fig` crate, its core (`fig-core`, `fig-kit`) and its language crates
 # are pure Rust, so a program on any target builds them with no C toolchain.
 # The `check` job builds for the host; this builds the `fig` crate for each
-# tier-1 target fig once shipped a prebuilt payload for, so a target the
-# crate stopped compiling for shows here, not in a user's build.
+# tier-1 target, so a target the crate stops compiling for shows here, not in a user's build.
 jobs.cross
 > name = "Rust — fig builds for ${{ matrix.key }}"
 > runs-on = "${{ matrix.os }}"
@@ -144,19 +141,10 @@ jobs.typescript.steps[]
 > run = node --conditions=fig-source ../../tools/edit-fixtures.mjs
 > working-directory = bindings/typescript
 
-# fig-wasi is the CLI's WASI build wrapped as an npx-able npm package. It had no
-# CI job until now, and its test suite ran in exactly one place: `prepublishOnly`
-# on the release workflow. That is the worst place for the only run of a test to
-# be. A missing-file assertion in it pinned the CLI's old raw-error wording,
-# the CLI switched to human messages a fortnight later, and nothing noticed —
-# because nothing ran it — until it failed the RELEASE, twice (cli/v3.5.4 and
-# cli/v3.6.0). Both times the tap and the binaries published and fig-wasi did
-# not, leaving the package two versions behind on npm.
-#
-# So it runs here too, on every push, where a rotted assertion fails a build
-# instead of a publish. `prepublishOnly` still runs it at release time — this
-# job does not replace that gate, it just stops that gate being the first time
-# anyone finds out.
+# fig-wasi is the CLI's WASI build wrapped as an npx-able npm package.
+# `prepublishOnly` runs its suite at release time; it runs here too, on every
+# push, so a rotted assertion fails a build instead of a publish that has
+# already put the tap and the binaries out.
 jobs.wasi
 > name = fig-wasi — build + test
 > runs-on = ubuntu-latest

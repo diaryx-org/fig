@@ -1,11 +1,11 @@
-//! Port of src/c_api.zig: what fig's C ABI does beyond its C plumbing.
+//! What fig's C ABI does beyond its C plumbing.
 //!
 //! The C ABI is a set of handles (a document, a value tree, an editor) and
 //! integer statuses. This module is that API in Rust, at the same level: the
 //! same operations under the same names (`fig_editor_replace_val` is
 //! `Editor::replace_val`), the same argument checks, the same reparse and
 //! rollback, and the same answer for every error — the `Status` the bindings
-//! and fig-conformance compare. What is left out is marshalling: pointers,
+//! and fig-conformance compare. Marshalling is `rust/fig-capi`'s: pointers,
 //! lengths, size-versioned structs, borrowed out-parameters and allocators.
 //!
 //! # Public API
@@ -15,11 +15,11 @@
 //! pub enum Status { Ok, InvalidArgument, ParseError, OutOfMemory, UnsupportedFormat,
 //!                   NotFound, UnsupportedOperation, InternalError }
 //! impl Status { pub fn code(self) -> i32; pub fn from_code(i32) -> Option<Status>; pub fn name(self) -> &'static str }
-//! pub fn edit_status(err: Error) -> Status;            // editStatus
-//! pub fn serialize_status(err: Error) -> Status;       // serializeStatus
-//! pub fn runtime_print_status(err: Error) -> Status;   // runtimePrintStatus
-//! pub fn convert_status(err: Error) -> Status;         // convertStatus
-//! pub fn parse_failure_status(err: Error) -> Status;   // parseFailureStatus
+//! pub fn edit_status(err: Error) -> Status;
+//! pub fn serialize_status(err: Error) -> Status;
+//! pub fn runtime_print_status(err: Error) -> Status;
+//! pub fn convert_status(err: Error) -> Status;
+//! pub fn parse_failure_status(err: Error) -> Status;
 //! pub struct FigError { pub code: Status, pub byte_offset: usize, pub line: u32, pub column: u32, pub message: Vec<u8> }
 //!
 //! // Version and formats
@@ -85,13 +85,13 @@
 //! }
 //! ```
 //!
-//! A format is the integer the registry hands out (`registry::Entry::abi`),
-//! in the process-wide registry (`registry::global()`), as a C caller holds
-//! one. Every edit goes through the editor over the registered language as
-//! the C ABI's does: Zig's `Editor(Runtime.Language)`, which reads a parse
-//! failure as `RuntimeParseFailed` and a renderer's refusal as
-//! `RendererRefused` whatever the language called them, and answers "may
-//! be, ask the entry" to the two section gates (`RuntimeLanguage` below).
+//! A format is the integer the registry hands out (`registry::Entry::abi`), in
+//! the process-wide registry (`registry::global()`), as a C caller holds one.
+//! Every edit goes through the editor over the registered language
+//! (`RuntimeLanguage` below), which reads a parse failure as
+//! `RuntimeParseFailed` and a renderer's refusal as `RendererRefused` whatever
+//! the language called them, and answers "may be, ask the entry" to the two
+//! section gates.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -185,7 +185,7 @@ impl core::fmt::Display for Status {
 
 impl std::error::Error for Status {}
 
-/// Translate the editor/AST error set onto `Status` (`editStatus`).
+/// Translate the editor/AST error set onto `Status`.
 pub fn edit_status(err: Error) -> Status {
     match err.name() {
         "OutOfMemory" => Status::OutOfMemory,
@@ -245,9 +245,8 @@ pub fn edit_status(err: Error) -> Status {
     }
 }
 
-/// Translate a serialize error onto `Status` (`serializeStatus`): a
-/// representability failure is `UnsupportedFormat`; the writer's only other
-/// failure is allocation.
+/// Translate a serialize error onto `Status`: a representability failure is
+/// `UnsupportedFormat`; the writer's only other failure is allocation.
 pub fn serialize_status(err: Error) -> Status {
     match err.name() {
         "WriteFailed" => Status::OutOfMemory,
@@ -255,9 +254,8 @@ pub fn serialize_status(err: Error) -> Status {
     }
 }
 
-/// `serialize_status` for a printer reached through the registry
-/// (`runtimePrintStatus`): its refusal is the format saying it cannot write
-/// the tree.
+/// `serialize_status` for a printer reached through the registry: its refusal
+/// is the format saying it cannot write the tree.
 pub fn runtime_print_status(err: Error) -> Status {
     match err.name() {
         "OutOfMemory" | "WriteFailed" => Status::OutOfMemory,
@@ -265,8 +263,8 @@ pub fn runtime_print_status(err: Error) -> Status {
     }
 }
 
-/// A materialization failure onto `Status` (`convertStatus`): an
-/// un-collapsible reference layer the target cannot represent.
+/// A materialization failure onto `Status`: an un-collapsible reference layer
+/// the target cannot represent.
 pub fn convert_status(err: Error) -> Status {
     match err.name() {
         "OutOfMemory" => Status::OutOfMemory,
@@ -274,7 +272,7 @@ pub fn convert_status(err: Error) -> Status {
     }
 }
 
-/// `parseFailureStatus`.
+/// A parse failure onto `Status`: `ParseError` unless allocation failed.
 pub fn parse_failure_status(err: Error) -> Status {
     match err.name() {
         "OutOfMemory" => Status::OutOfMemory,
@@ -298,7 +296,7 @@ pub struct FigError {
 /// The C struct's message buffer, less its NUL.
 const MESSAGE_CAP: usize = 255;
 
-/// `fillError`: `status` with `message`, its location unknown.
+/// `status` with `message`, its location unknown.
 fn fill_error(status: Status, message: &[u8]) -> FigError {
     let n = message.len().min(MESSAGE_CAP);
     FigError { code: status, byte_offset: 0, line: 0, column: 0, message: message[..n].to_vec() }
@@ -362,7 +360,7 @@ fn caps_bits(caps: Caps) -> u32 {
 }
 
 /// The registered dialect a format handle names, or `None` for one never
-/// handed out (`entryOf`).
+/// handed out.
 fn entry_of(format: i32) -> Option<Arc<Entry>> {
     registry::global().entry_by_abi(format)
 }
@@ -455,7 +453,7 @@ impl Default for FigSerializeOptions {
     }
 }
 
-/// The core options for `options` (`None` ⇒ defaults) (`serializeOptionsOf`).
+/// The core options for `options` (`None` ⇒ defaults).
 pub fn serialize_options_of(options: Option<&FigSerializeOptions>) -> SerializeOptions {
     let Some(o) = options else { return SerializeOptions::default() };
     SerializeOptions {
@@ -469,12 +467,12 @@ pub fn serialize_options_of(options: Option<&FigSerializeOptions>) -> SerializeO
     }
 }
 
-/// Whether the caller asked for lossless conversion (`losslessRequested`).
+/// Whether the caller asked for lossless conversion.
 fn lossless_requested(options: Option<&FigSerializeOptions>) -> bool {
     options.is_some_and(|o| o.lossless)
 }
 
-/// `Diagnostics.Options` from the serialize options (`diagnoseOptionsOf`).
+/// `diagnostics::Options` from the serialize options.
 fn diagnose_options_of(options: Option<&FigSerializeOptions>) -> diagnostics::Options {
     let so = serialize_options_of(options);
     diagnostics::Options {
@@ -485,10 +483,10 @@ fn diagnose_options_of(options: Option<&FigSerializeOptions>) -> diagnostics::Op
     }
 }
 
-/// A serialize target: the registered dialect a format handle names, when
-/// it can be written (`targetOf`). A handle never handed out, or one whose
-/// language does not serialize, is `UnsupportedFormat` to every serialize
-/// and diagnose call alike.
+/// A serialize target: the registered dialect a format handle names, when it
+/// can be written. A handle never handed out, or one whose language does not
+/// serialize, is `UnsupportedFormat` to every serialize and diagnose call
+/// alike.
 fn target_of(format: i32) -> Option<Arc<Entry>> {
     let e = entry_of(format)?;
     if !e.caps().serialize {
@@ -833,8 +831,7 @@ fn alias_failed(err: Error, doc: &KitDocument, culprit: Option<NodeId>) -> FigEr
         "TooDeep" => b"aliases refer to aliases too deeply to resolve".to_vec(),
         _ => b"an alias cannot be resolved".to_vec(),
     };
-    // Zig formats into a 256-byte buffer and falls back to the generic
-    // sentence when the name does not fit.
+    // A name too long for the message falls back to the generic sentence.
     let message = if message.len() > 256 {
         match err.name() {
             "UndefinedAlias" => b"an alias names an anchor that is not defined before it".to_vec(),
@@ -860,11 +857,11 @@ fn alias_failed(err: Error, doc: &KitDocument, culprit: Option<NodeId>) -> FigEr
     e
 }
 
-/// The source→target AST pipeline `Document::serialize` prints from
-/// (`prepareDocumentAst`): collapse the reference layer when leaving a
-/// language that has one for one that has not (strict tags), then — under
-/// `lossless` — decode any `$fig` envelopes and re-encode for the target.
-/// `None` when no transform applies (print `ast` itself).
+/// The source→target AST pipeline `Document::serialize` prints from: collapse
+/// the reference layer when leaving a language that has one for one that has
+/// not (strict tags), then — under `lossless` — decode any `$fig` envelopes
+/// and re-encode for the target. `None` when no transform applies (print `ast`
+/// itself).
 fn prepare_document_ast(
     ast: &AST,
     source: &Arc<Entry>,
@@ -910,7 +907,7 @@ impl core::fmt::Debug for Value {
     }
 }
 
-/// A builder call's id (`emitNode`): construction fails only on allocation.
+/// A builder call's id: construction fails only on allocation.
 fn emit_node(result: crate::Result<NodeId>) -> Result<NodeId, Status> {
     result.map_err(|_| Status::OutOfMemory)
 }
@@ -1031,10 +1028,9 @@ impl Value {
 // EDITING
 // ============================================================================
 
-/// The longest path an edit takes (`max_path_len`).
+/// The longest path an edit takes.
 pub const MAX_PATH_LEN: usize = 128;
-/// The longest key, item or container-name list an edit takes
-/// (`max_keys_len`).
+/// The longest key, item or container-name list an edit takes.
 pub const MAX_KEYS_LEN: usize = 512;
 
 fn check_path(path: &[PathSegment<'_>]) -> Result<(), Status> {
@@ -1049,9 +1045,8 @@ fn done(r: crate::Result<()>) -> Result<(), Status> {
     r.map_err(edit_status)
 }
 
-/// A comment read's answer: `None` — no such comment — is `NotFound`, which
-/// is what tells an absent comment from a present-but-empty one
-/// (`fillCommentOut`).
+/// A comment read's answer: `None` — no such comment — is `NotFound`, which is
+/// what tells an absent comment from a present-but-empty one.
 fn comment_out(r: crate::Result<Option<Vec<u8>>>) -> Result<Vec<u8>, Status> {
     match r {
         Ok(Some(bytes)) => Ok(bytes),
@@ -1336,13 +1331,12 @@ impl Editor {
 // THE REGISTERED LANGUAGE, AS THE EDITOR SEES IT
 // ============================================================================
 
-/// Zig's `Runtime.Language` for one entry: the language the C ABI's editor
-/// is instantiated over. Every format reaches the C ABI through the
-/// registry, so the editor sees what the registry's thunks make of the
-/// language: a parse failure is `RuntimeParseFailed` (whatever the parser
-/// named it, so it maps to `ParseError` and never to a refusal status), a
-/// renderer's refusal is `RendererRefused`, and the two section gates answer
-/// "ask the entry" (`is_runtime`).
+/// The registered language of one entry, as the C ABI's editor sees it. Every
+/// format reaches the C ABI through the registry: a parse failure is
+/// `RuntimeParseFailed` (whatever the parser named it, so it maps to
+/// `ParseError` and never to a refusal status), a renderer's refusal is
+/// `RendererRefused`, and the two section gates answer "ask the entry"
+/// (`is_runtime`).
 pub struct RuntimeLanguage {
     entry: Arc<Entry>,
 }
@@ -1471,8 +1465,8 @@ impl Language for RuntimeLanguage {
         self.render(Renderer::String, dialect, out, r)
     }
 
-    /// The vtable's renderer slot: the fragment, or the refusal as
-    /// `RendererRefused` with the language's words in `last_refusal`.
+    /// The language's renderer: the fragment, or the refusal as
+    /// `RendererRefused` with the error's name in `last_refusal`.
     fn render(&self, which: Renderer, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<crate::Result<()>> {
         let mut buf = Vec::new();
         match self.lang().render(which, dialect, &mut buf, r)? {
@@ -1494,7 +1488,7 @@ impl Language for RuntimeLanguage {
 }
 
 // ============================================================================
-// TESTS (src/c_api.zig's that exercise logic, not the ABI's layout)
+// TESTS
 // ============================================================================
 
 #[cfg(test)]
@@ -1844,10 +1838,10 @@ mod tests {
     }
 
     /// A block mapping whose first key is a flow collection sniffs as flow,
-    /// and its last member ends past its span's last byte: the Zig's wasm
-    /// reads that as a multi-line flow mapping, writes the entry on a line
-    /// of its own, and refuses what reads back (`EditReadsBackWrong`), as
-    /// fig-conformance's `explicit-keys.yaml` root inserts record.
+    /// and its last member ends past its span's last byte: the editor reads
+    /// that as a multi-line flow mapping, writes the entry on a line of its
+    /// own, and refuses what reads back (`EditReadsBackWrong`).
+    /// fig-conformance's `explicit-keys.yaml` root inserts hold the same.
     #[test]
     fn an_insert_under_an_explicit_flow_key_reads_back_wrong() {
         let src = "? [a, b]\n: c\n? a: b\n: d\n: empty key\n";

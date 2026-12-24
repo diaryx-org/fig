@@ -1,5 +1,3 @@
-//! Port of languages/properties/src/tokenizer.zig.
-//!
 //! Java `.properties` tokenizer. Turns a `.properties` `&[u8]` into a list of
 //! Tokens.
 //!
@@ -63,10 +61,10 @@ impl TokenKind for Kind {
     }
 }
 
-/// `TokenizeError`: the names `tokenize` returns. `UnclosedEscape` is a `\`
-/// as the very last byte of the file (not part of a `\<newline>`
-/// continuation) — Java's own reader is more lenient here; fig treats it as
-/// a hard error rather than silently guessing what was meant.
+/// The names `tokenize` returns. `UnclosedEscape` is a `\` as the very last
+/// byte of the file (not part of a `\<newline>` continuation) — Java's own
+/// reader is more lenient here; fig treats it as a hard error rather than
+/// silently guessing what was meant.
 pub const TOKENIZE_ERRORS: &[&str] = &["UnexpectedCarriageReturn", "UnclosedEscape", "OutOfMemory"];
 
 #[derive(Debug)]

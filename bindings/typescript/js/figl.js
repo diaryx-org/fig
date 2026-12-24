@@ -1,13 +1,13 @@
 // fig, in JavaScript: the twin of fig's own authoring dialect — the
-// compiled `fig` format, `.figl` — row for row, region for region, mention
+// compiled `figl` format, `.figl` — row for row, region for region, mention
 // for mention, marker for marker.
 //
 // The contract is the format and the tree it makes: for every document the
-// compiled `fig` reads, this module builds the same node table and prints
-// the same bytes. `fig lang table -i fig` prints that table, and `fig lang
-// check js-fig --against fig <files…>` holds this module to it on any
+// compiled `figl` reads, this module builds the same node table and prints
+// the same bytes. `fig lang table -i figl` prints that table, and `fig lang
+// check js-figl --against figl <files…>` holds this module to it on any
 // file; where the format is written down is fig's `languages/figl/`
-// (`DESIGN.md`, `tokenizer.zig`, `parser.zig`, `printer.zig`).
+// (`DESIGN.md`, and `tokenizer.rs`, `parser.rs`, `printer.rs` in `rust/`).
 //
 // The shape, as the compiled parser builds it:
 //
@@ -107,7 +107,7 @@ const E = {
   FigBadEscape: "invalid escape; double quotes support \\n \\t \\r \\\\ \\\" \\uXXXX — use single quotes ('…') for raw text with literal backslashes",
 };
 
-// ── lexical helpers, as `tokenizer.zig` ───────────────────────────────────
+// ── lexical helpers, as `tokenizer.rs` ────────────────────────────────────
 // `s` is a bin string (one char per byte) throughout this section.
 
 const isDigit = (c) => c >= 48 && c <= 57;
@@ -205,7 +205,7 @@ function skipQuotedSpan(bin, start) {
   return null;
 }
 
-// The bracket scanners' state, as `tokenizer.zig`'s `BracketWalk`: depth,
+// The bracket scanners' state, as `tokenizer.rs`'s `BracketWalk`: depth,
 // which open brackets are `{` (one entry per depth), the last non-whitespace
 // byte, and whether whitespace followed it. Inside a `{`, a quote after
 // whitespace opens a span too — a compact object's quoted key follows a space.
@@ -2310,7 +2310,7 @@ const language = {
     // whose opener line holds no element: `xs = [ # note`.
     opener_line_comment: true,
   },
-  // The extension the Zig language claims: a file by that name reaches
+  // The extension the compiled language claims: a file by that name reaches
   // whichever of the two is registered.
   dialects: [
     {

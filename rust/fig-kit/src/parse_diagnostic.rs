@@ -1,11 +1,10 @@
-//! Port of kit/src/parse_diagnostic.zig: shared parse-diagnostic rendering —
-//! the language-agnostic half of fig's diagnostic system (see
-//! `languages/figl/parser.zig`'s `Location`/`Diagnostic`/`Warning`, and
-//! DESIGN.md's "Authoring-time diagnostics"): locating a byte offset in source
-//! text, and rendering the compiler-style `file:line:col: label: message`
-//! report.
+//! Shared parse-diagnostic rendering — the language-agnostic half of fig's
+//! diagnostic system (see `languages/figl/rust/parser.rs`'s
+//! `Diagnostic`/`Warning`, and DESIGN.md's "Authoring-time diagnostics"):
+//! locating a byte offset in source text, and rendering the compiler-style
+//! `file:line:col: label: message` report.
 //!
-//! Each language keeps its OWN `Error`/`Warning.Code` enums and `describe()`/
+//! Each language keeps its OWN error and warning codes and `describe()`/
 //! `short_label()` teaching-message functions (the failure modes differ per
 //! format) and its own trivial `Diagnostic { code, offset, end }` /
 //! `Report { diag, errors, warnings }` shape. Only the offset-independent-of-

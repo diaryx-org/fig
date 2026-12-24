@@ -217,7 +217,7 @@ const language = {
     flow_containers: false,
     section_noun: "section",
   },
-  // The extension the Zig language claims: a file by that name reaches
+  // The extension the compiled language claims: a file by that name reaches
   // whichever of the two is registered.
   dialects: [{ name: "ini", extensions: ["ini"], splice: "raw", empty_doc_seed: "", prints: { holds: {}, typed_scalars: false, char_as: "number" } }],
   samples: ["a = 1\n\n[s]\nk = v\n"],

@@ -330,7 +330,7 @@ test("the helper subpath loads the wire and nothing the wasm module is needed fo
   // `@diaryx/fig/helper` is what a helper process and an embedding runner
   // import; it must never pull the module bytes in. Read as source: an
   // import that reaches `ffi.ts` or `wasm-bytes.ts`, directly or through
-  // `language.ts`, is the regression.
+  // `language.ts`, fails this.
   for (const file of ["wire.ts", "helper.ts"]) {
     const source = readFileSync(join(process.cwd(), "src", file), "utf8");
     const imports = [...source.matchAll(/from "\.\/([^"]+)"/g)].map((m) => m[1]!);

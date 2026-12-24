@@ -3,8 +3,7 @@
 // package's language for it, as a caller that imported them all would.
 //
 // `Format` here is the tests' own table of the formats registration handed
-// out, by the names the binding's members had through 5.x — not a package
-// export: core has no format members since 6.0.
+// out, by name — not a package export: core has no format members.
 import { formatByName, registerLanguage, type Format as Handle } from "../src/index.ts";
 import canonical from "@diaryx/fig/js/canonical";
 import dotenv from "@diaryx/fig-dotenv";

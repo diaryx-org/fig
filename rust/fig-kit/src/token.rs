@@ -1,4 +1,4 @@
-//! Port of kit/src/token.zig: a token of some kind and its span.
+//! A token of some kind and its span.
 
 use super::span::Span;
 

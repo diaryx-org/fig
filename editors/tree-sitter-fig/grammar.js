@@ -11,12 +11,12 @@
  *     "indentation is never load-bearing" rule.
  *   - literal-else-string type SNIFFING, baseline re-anchoring, skipped-level
  *     errors, duplicate-key checks, closed-flow rules — NONE of that lives here.
- *     The Zig parser (src/fig/parser.zig) remains authoritative. If this grammar
- *     and the Zig parser ever disagree, the only consequence is a cosmetic
+ *     fig's parser (languages/figl/rust/parser.rs) is authoritative. If this
+ *     grammar and the parser disagree, the only consequence is a cosmetic
  *     mis-color, never wrong behavior.
  *
  * `bare_string`/`string_sink`/`flow_bare` (and the `bracket_led_bare_string`/
- * `flow_bracket_led_bare` externals in `src/scanner.c`) all honor the Zig
+ * `flow_bracket_led_bare` externals in `src/scanner.c`) all honor fig's
  * tokenizer's `#`-after-whitespace rule: a `#` glued to non-whitespace (a URL
  * fragment like `v1#stable`) stays literal value text; only a `#` preceded by
  * whitespace opens a comment. Each is built as alternating whitespace-
@@ -28,7 +28,7 @@
  * `multiline_single`/`multiline_double` split the opener line (delimiter +
  * optional trailing `# comment`) out from the body/close so a `'''`/`"""`
  * opener-line comment highlights as a real `(comment)` node instead of being
- * absorbed into the string — matching the Zig tokenizer's `scanTriple`,
+ * absorbed into the string — matching the tokenizer's `scan_triple`,
  * which carves the same `opener_comment` out before `body_start`.
  *
  * Balanced-then-trailing bare strings (DESIGN.md "Committed values"): a value
@@ -41,7 +41,7 @@
  * (array element or JSON object value) and `compact_bracket_led_bare` (fig
  * object value, whose tail must be glued to the close and ends at whitespace)
  * are `externals`, resolved by `src/scanner.c` using the same
- * shape as the Zig parser's `classifyBracketCommit`/`classifyFlowBracket`. The
+ * shape as the tokenizer's `classify_bracket_commit`/`classify_flow_bracket`. The
  * scanner only ever *declines* (never partially consumes then fails) — when it
  * declines, the ordinary `[`/`{` token takes over and `flow` parses normally,
  * so this can't regress plain arrays/objects into runaway bare strings.
@@ -125,7 +125,7 @@ module.exports = grammar({
     // like flow (`x: string = [ 1 + 2 ]` is ONE string, not a sequence), and
     // `: int` / `: float` colour a leading-zero (`09`) or trailing-dot (`1.`)
     // token as a number — where BARE, those correctly stay strings. Other and
-    // untyped values keep the normal value grammar. Mirrors the Zig parser's
+    // untyped values keep the normal value grammar. Mirrors the parser's
     // coercion; a disagreement is only a cosmetic mis-colour (see file header).
     _typed_body: $ => choice(
       seq(alias($._string_ann, $.type_annotation), '=', field('value', $._string_rhs)),
@@ -191,7 +191,7 @@ module.exports = grammar({
       $.bare_string,
     ),
 
-    // A `: string` RHS is a verbatim string (the Zig parser's total sink): a
+    // A `: string` RHS is a verbatim string (the parser's total sink): a
     // quoted/multiline form, or a bracket-inclusive bare run to end-of-line.
     _string_rhs: $ => choice(
       $.string_single,
@@ -201,7 +201,7 @@ module.exports = grammar({
       $.string_sink,
     ),
     // A `: int`/`: float` RHS: a real number, a coerced lookalike (`09`, `1.`,
-    // `inf`), else a bare string fallback (`: int = hello`, which the Zig
+    // `inf`), else a bare string fallback (`: int = hello`, which the
     // parser rejects — a cosmetic mis-colour, never a wrong tree). A quoted
     // form (`: int = "09"`) is a hard `FigTypeMismatch` per spec.md § 5.3 (the
     // RHS is one raw token; quote characters are literal, not a real string) —
@@ -386,8 +386,8 @@ module.exports = grammar({
 
     // Triple-quoted, spanning newlines. The opener line (delimiter + optional
     // trailing `# comment`) is split out from the body/close so the comment
-    // surfaces as a real `(comment)` node — mirroring the Zig tokenizer's
-    // `scanTriple`, where `body_start` begins only after that line's newline
+    // surfaces as a real `(comment)` node — mirroring the tokenizer's
+    // `scan_triple`, where `body_start` begins only after that line's newline
     // and a `#` found first is carved out as `opener_comment`, never body
     // text. `_ml_opener_junk` mirrors that scan's tolerance for stray
     // non-comment bytes on the opener line (silently skipped, never captured)
@@ -407,10 +407,9 @@ module.exports = grammar({
       $._ml_double_tail,
     ),
     _ml_opener_junk: _ => token(/[^\n#]+/),
-    // Body + closing delimiter: same block-comment-style regex (no lazy
-    // quant, so the inner alternation can never consume the closing triple)
-    // the combined token used before the opener line was split out above —
-    // just missing its leading `'''`/`"""`, now matched separately.
+    // Body + closing delimiter, the opening `'''`/`"""` matched separately
+    // above: a block-comment-style regex (no lazy quant, so the inner
+    // alternation can never consume the closing triple).
     _ml_single_tail: _ => token(/([^']|'[^']|''[^'])*'''/),
     _ml_double_tail: _ => token(/([^"]|"[^"]|""[^"])*"""/),
 

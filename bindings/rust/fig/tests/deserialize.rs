@@ -27,8 +27,6 @@ fn from_slice_deserializes_every_format() {
         tags: vec!["a".into(), "b".into()],
     };
 
-    // Only the formats whose features are enabled are linked into the native
-    // library; gate the cases so the suite passes under any feature selection.
     let mut cases: Vec<(&[u8], Format)> =
         vec![(br#"{"name":"x","n":5,"tags":["a","b"]}"#, by_name("json"))];
     cases.push((b"name: x\nn: 5\ntags:\n- a\n- b\n", by_name("yaml")));
@@ -201,8 +199,7 @@ fn bool_scalars() {
 }
 
 /// Parses the kinds of frontmatter Diaryx actually uses into the expected
-/// generic value. (fig is the YAML implementation now, so the expectations are
-/// stated directly rather than diffed against another parser.)
+/// generic value.
 #[test]
 fn parses_frontmatter_shapes() {
     let cases = [

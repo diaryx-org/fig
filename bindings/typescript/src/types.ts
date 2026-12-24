@@ -23,15 +23,12 @@ export { Status };
  *  `registerLanguage(yaml)` returns YAML's, as `yaml.format` holds it from
  *  then on — and the rest of a language's dialects are found by name with
  *  {@link formatByName} (`"jsonc"`, `"yaml-1.1"`). Handles are assigned per
- *  process in registration order, so persist the name, never the number.
- *  Through 5.x this was also an object of fixed members (`Format.Json`);
- *  6.0 has none. */
+ *  process in registration order, so persist the name, never the number. */
 export type { Format } from "./wire.ts";
 
 /** Controls how {@link stringify}, `convert` and `Document.serialize` render
- *  output. Omitted fields fall back to
- *  fig's historical style (pretty-printed, two-space indent), so passing no
- *  options renders exactly as before. Each language reads the options it has a
+ *  output. Omitted fields fall back to fig's default style (pretty-printed,
+ *  two-space indent). Each language reads the options it has a
  *  use for: of the package's, `pretty` is honored by JSON (multi-line vs.
  *  minified), ZON (`zig fmt` multi-line vs. inline `.{ a, b }`), and TOML
  *  (gates array wrapping); `indent` by JSON and TOML's wrapped arrays;

@@ -1,5 +1,3 @@
-//! Port of src/cli/help.zig, as the prose clap shows.
-//!
 //! clap writes fig's usage lines and `--help` pages from the command line
 //! `args.rs` declares, and each flag's explanation is its doc comment there.
 //! What is here is the prose no one flag owns: fig's rules for the whole
@@ -17,7 +15,7 @@ use crate::languages;
 
 /// The format names this build knows by itself: its bundled dialects, with
 /// `canonical` (when built with the `canonical` feature) after `zon` and
-/// `gron` after `figl`, where the CLI's format list has always put them.
+/// `gron` after `figl`.
 fn builtin_formats() -> Vec<String> {
     let mut out = Vec::new();
     for n in languages::dialect_names() {

@@ -1,5 +1,3 @@
-//! Port of languages/nestedtext/src/printer.zig.
-//!
 //! NestedText printer: renders a fig AST as canonical, always-block-style
 //! NestedText (never the inline `{...}`/`[...]` forms — those are the
 //! parser's business to accept, not the printer's to choose; matches how
@@ -14,14 +12,14 @@
 //! ROUND-TRIP-FORCED choice, not a style preference: rest-of-line values are
 //! taken 100% literally on reparse (see `parser.rs`'s module doc), so
 //! same-line is always safe EXCEPT for two cases forced by the grammar
-//! itself: an EMPTY value has no same-line spelling at all (`key:` with
-//! nothing after means "value is a nested block", and an absent nested block
-//! is a parse error — not empty string; the only way to spell "" is a nested
-//! bare `>` line), and a value containing a literal `\n` obviously can't fit
-//! one line. A multiline KEY (`: key` form) is similarly forced whenever the
-//! key is empty, starts with a byte the tokenizer would misread as a
-//! different tag or a comment/indentation character, or contains a literal
-//! `\n` or a `: ` substring that would confuse the key/value split scan; see
+//! itself: an EMPTY value has no same-line text (`key:` with nothing after
+//! means "value is a nested block", and reads as "" only when no block
+//! follows), so it is written as a nested bare `>` line, and a value
+//! containing a literal `\n` obviously can't fit one line. A multiline KEY
+//! (`: key` form) is similarly forced whenever the key is empty, starts with
+//! a byte the tokenizer would misread as a different tag or a
+//! comment/indentation character, or contains a literal `\n` or a `: `
+//! substring that would confuse the key/value split scan; see
 //! `needs_multiline_key`. A multiline key's value is ALWAYS a nested block
 //! (never same-line — the grammar has no same-line form after a multiline
 //! key), so a scalar value there is always rendered as a `>`-block even when
@@ -44,8 +42,7 @@ pub fn print(w: &mut Vec<u8>, ast: &AST, options: &SerializeOptions) -> Result<(
     print_at(w, ast, ast.root, options)
 }
 
-/// `print` of the tree re-rooted at `root` (Zig re-roots a shallow copy of
-/// the AST; here the root is passed along).
+/// `print` of the tree as if rooted at `root`.
 fn print_at(w: &mut Vec<u8>, ast: &AST, root: NodeId, options: &SerializeOptions) -> Result<()> {
     match ast.node(root).kind {
         NodeKind::Null => {}
@@ -256,7 +253,7 @@ fn write_multiline_key_lines(w: &mut Vec<u8>, depth: usize, text: &[u8]) {
 
 /// One or more `> line` (or bare `>` for an empty line) lines at `depth`.
 /// Splitting `""` on `\n` yields exactly one empty part, so an empty string
-/// renders as a single bare `>` — the only way to spell "" in this grammar.
+/// renders as a single bare `>`.
 fn write_string_block(w: &mut Vec<u8>, depth: usize, text: &[u8]) {
     for line in text.split(|&c| c == b'\n') {
         write_indent(w, depth);
@@ -280,7 +277,7 @@ fn write_hash_line(w: &mut Vec<u8>, depth: usize, text: &[u8]) {
     w.push(b'\n');
 }
 
-/// `std.mem.trim(u8, s, " \t")`.
+/// `s` without spaces and tabs at either end.
 fn trim_hs(s: &[u8]) -> &[u8] {
     let is_hs = |c: &u8| *c == b' ' || *c == b'\t';
     let start = s.iter().position(|c| !is_hs(c)).unwrap_or(s.len());
@@ -396,9 +393,8 @@ mod tests {
 
     #[test]
     fn round_trips_a_leading_comment_above_a_list_item_with_a_nested_value() {
-        // Regression for the `take_leading`/`attach_leading` split in
-        // `parser.rs`: the comment must stay above the `-` line, not migrate
-        // onto the nested `nested` key's own line.
+        // The comment must stay above the `-` line, not migrate onto the
+        // nested `nested` key's own line (`take_leading` in `parser.rs`).
         expect_round_trip("- a\n# middle item note\n-\n    nested: 1\n- c\n");
     }
 

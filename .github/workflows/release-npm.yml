@@ -14,9 +14,8 @@ name: Release (npm)
 # out.
 #
 # Required repository secret:
-# NPM_TOKEN  — npm automation token with publish rights (not yet set — this
-# job will fail at the publish step until it's added: `gh secret
-# set NPM_TOKEN`); needs publish rights to @diaryx/fig and
+# NPM_TOKEN  — npm automation token with publish rights (`gh secret set
+# NPM_TOKEN`); without it this job fails at the publish step. Needs publish rights to @diaryx/fig and
 # each @diaryx/fig-<name>.
 on:
   workflow_dispatch: {}

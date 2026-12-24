@@ -1,5 +1,4 @@
-//! Port of kit/src/ascii.zig: small character-class predicates shared by the
-//! format parsers.
+//! Small character-class predicates shared by the format parsers.
 //!
 //! `is_digit`/`is_hex` are std's ASCII classes, given here so callers have a
 //! single import point for the whole set; `is_octal`/`is_binary` aren't in

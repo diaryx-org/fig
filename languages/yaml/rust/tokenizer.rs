@@ -1,5 +1,3 @@
-//! Port of languages/yaml/src/tokenizer.zig.
-//!
 //! YAML tokenizer.
 
 use super::Type;
@@ -940,10 +938,11 @@ impl<'a> Tokenizer<'a> {
         self.consume_block_body(info)
     }
 
-    /// Consumes the indented body lines of a block scalar (already past the header
-    /// line's newline) and emits a single `block_scalar` token spanning them. The
-    /// body runs until the first non-blank line indented no more than the content
-    /// indentation; blank lines are always included so chomping can see them.
+    /// Consumes the indented body lines of a block scalar (already past the
+    /// header line's newline) and emits a single `BlockScalar` token spanning
+    /// them. The body runs until the first non-blank line indented no more
+    /// than the content indentation; blank lines are always included so
+    /// chomping can see them.
     fn consume_block_body(&mut self, info: PendingBlock) -> Result<()> {
         let body_start = self.i;
         let mut content_indent: Option<usize> = info.explicit_indent.map(|d| info.header_indent + d);
@@ -1252,8 +1251,8 @@ impl<'a> Tokenizer<'a> {
     fn preceded_only_by_trivia(&self) -> bool {
         for t in &self.tokens {
             match t.kind {
-                // A `.tag`/`.anchor` is a node property, not structural content; a
-                // `.directive` is document prefix, likewise not content.
+                // A `Tag`/`Anchor` is a node property, not structural content;
+                // a `Directive` is document prefix, likewise not content.
                 Kind::DocStart | Kind::Newline | Kind::Whitespace | Kind::Comment | Kind::Tag | Kind::Anchor | Kind::Directive => {}
                 _ => return false,
             }
@@ -1662,18 +1661,17 @@ mod tests {
 
     #[test]
     fn yaml_flow_colon_before_nul_is_scalar_content() {
-        // A NUL after a flow `:` once read as end of input in the plain-scalar
-        // scan but not in the indicator check, so neither consumed the `:` and
-        // tokenizing never finished.
+        // A NUL after a flow `:` is scalar content to the plain-scalar scan
+        // and the indicator check alike: were they to disagree, neither would
+        // consume the `:` and tokenizing would never finish.
         test_tokenizer("{:\0", &[tok(FlowMapStart, 0, 1), tok(Scalar, 1, 3), tok(EndOfFile, 3, 3)]);
         test_tokenizer("{a:\0}", &[tok(FlowMapStart, 0, 1), tok(Scalar, 1, 4), tok(FlowMapEnd, 4, 5), tok(EndOfFile, 5, 5)]);
     }
 
     #[test]
     fn yaml_flow_lone_cr_is_trivia() {
-        // A lone `\r` in flow is a break, never scalar content. It once made
-        // the plain-scalar scan return without consuming anything, so
-        // tokenizing never finished.
+        // A lone `\r` in flow is a break, never scalar content, and is
+        // consumed as one, so tokenizing always advances.
         test_tokenizer("[\r[", &[tok(FlowSeqStart, 0, 1), tok(Whitespace, 1, 2), tok(FlowSeqStart, 2, 3), tok(EndOfFile, 3, 3)]);
         test_tokenizer("[a\r]", &[tok(FlowSeqStart, 0, 1), tok(Scalar, 1, 2), tok(Whitespace, 2, 3), tok(FlowSeqEnd, 3, 4), tok(EndOfFile, 4, 4)]);
         test_tokenizer(

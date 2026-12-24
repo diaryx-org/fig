@@ -1,5 +1,3 @@
-//! Port of languages/yaml/src/stream.zig.
-//!
 //! YAML's multi-document stream: `---` and `...` markers at column 0 split a
 //! file into documents, each parsed on its own by the single-document parser.
 //! YAML's own concept, so it lives with YAML rather than in core. `locate` is

@@ -1,16 +1,15 @@
-//! A differential check for fig's flat formats (INI, dotenv, `.properties`)
-//! against the Zig CLI.
+//! Reprints a file in one of fig's flat formats (INI, dotenv, `.properties`).
 //!
 //! ```text
 //! cargo run --example check_ini -- [-i ini|dotenv|properties] [--table] <file>...
 //! ```
 //!
-//! For each file, parse it with the Rust language (the dialect from `-i`, or
-//! the file's extension) and print either the reprint — `print` in the same
+//! For each file, parse it with its language (the dialect from `-i`, or the
+//! file's extension) and print either the reprint — `print` in the same
 //! dialect with default `SerializeOptions`, what `fig fmt --dry-run` prints —
-//! or, on a refusal, `error: <ZigName>` on stderr (exit status 1). With
+//! or, on a refusal, `error: <name>` on stderr (exit status 1). With
 //! `--table`, print instead the node table the parse wrote, as the JSON
-//! `fig lang table` writes (`src/contract/wire.zig`'s `tableToJson`).
+//! `fig lang table` writes (`fig_core::wire::table_to_json`).
 
 use std::io::Write;
 use std::process::ExitCode;
@@ -50,7 +49,7 @@ fn json_string(w: &mut Vec<u8>, s: &[u8]) {
     w.push(b'"');
 }
 
-/// `tableToJson`, for the facts a flat format writes.
+/// The table as `table_to_json` writes it, for the facts a flat format writes.
 fn table_json(t: &Table) -> Vec<u8> {
     use table::Kind as K;
     let mut w = Vec::new();

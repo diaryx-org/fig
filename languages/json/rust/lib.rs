@@ -1,8 +1,7 @@
 //! JSON, JSONC and JSON5 for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! printer and editing rules for the language, in pure Rust, registered with
+//! fig's core, which carries no language until a crate like this one registers
+//! it. Typed values go to and from it as they do with `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_json::from_str(input)?;
@@ -23,8 +22,6 @@
 //!
 //! # The language
 //!
-//! Port of languages/json/src/json.zig.
-//!
 //! fig's JSON language: one module serving three dialects, strict JSON,
 //! JSONC (JSON with `//` and `/* */` comments) and JSON5. Its printer is
 //! also what fig writes `-o json` with, from a tree of any format.
@@ -43,8 +40,8 @@ use fig_kit::language::{
 use fig_kit::table::{self, Table};
 use fig_kit::{err, Result};
 
-/// Zig's `json.Type`: the dialect a parse or print is in. Its ordinal is
-/// the `Dialect` the `Language` trait passes.
+/// The dialect a parse or print is in. Its ordinal is the `Dialect` the
+/// `Language` trait passes.
 #[allow(clippy::upper_case_acronyms)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum Type {
@@ -71,7 +68,7 @@ impl Type {
     }
 }
 
-/// The JSON language (Zig's `json.Language`).
+/// The JSON language.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Json;
 
@@ -85,8 +82,8 @@ const HOLDS_NULL: NativeKinds = NativeKinds { null: true, ..NativeKinds::NONE };
 
 const CAPS: Caps = Caps { read: true, edit: true, serialize: true, lossless: Some(HOLDS_NULL), ..Caps::DEFAULT };
 
-/// What fig's `src/contract/harness.zig` round-trips and edits: a mapping,
-/// a sequence, and the scalar kinds the grammar has.
+/// What fig's contract harness round-trips and edits: a mapping, a sequence,
+/// and the scalar kinds the grammar has.
 const SAMPLES: &[&[u8]] = &[b"{\"a\": 1, \"b\": [true, null, \"s\"], \"c\": {\"d\": 2.5}}\n", b"[]\n"];
 
 const EXTENSIONS: &[&str] = &["json", "jsonc", "json5"];
@@ -146,18 +143,17 @@ impl Json {
         }
     }
 
-    /// Zig's `parseTable`: write `input`'s rows into `out`, the table fig
-    /// hands a parse.
+    /// Write `input`'s rows into `out`, the table fig hands a parse.
     pub fn parse_table_in(input: &[u8], format: Type, out: &mut Table) -> Result<()> {
         parser::parse_into(out, input, format)
     }
 
-    /// Zig's `parse`: the document fig would adopt from a parse.
+    /// The document fig would adopt from a parse.
     pub fn parse_in(input: &[u8], format: Type) -> Result<Document> {
         parser::parse(input, format)
     }
 
-    /// Zig's `print`, `printc` or `print5`: the document printer of `t`.
+    /// The document printer of `t`.
     pub fn print_in(t: Type, ast: &AST, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         match t {
             Type::JSON => printer::print(out, ast, options),
@@ -166,8 +162,7 @@ impl Json {
         }
     }
 
-    /// Zig's `printNode`, `printNodec` or `printNode5`: the subtree rooted at
-    /// `id`, at `depth`, with no trailing newline.
+    /// The subtree rooted at `id`, at `depth`, with no trailing newline.
     pub fn print_node_in(t: Type, ast: &AST, id: NodeId, depth: usize, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         match t {
             Type::JSON => printer::print_node(out, ast, id, depth, options),
@@ -210,9 +205,9 @@ impl Language for Json {
         Json::syntax_of(Type::of(dialect).unwrap_or_default())
     }
 
-    /// As `kit/contract.zig`'s parse thunk calls the parser: it recovers
-    /// past each error (`parse_collecting_into`), and every error, or the
-    /// warnings of a clean parse, go into the table's diagnostics.
+    /// The parse recovers past each error (`parse_collecting_into`), and every
+    /// error, or the warnings of a clean parse, go into the table's
+    /// diagnostics.
     fn parse_table(&self, input: &[u8], dialect: Dialect, out: &mut Table) -> Result<()> {
         let t = type_of(dialect)?;
         let mut report = parser::Report::default();
@@ -249,9 +244,8 @@ impl Language for Json {
         Ok(())
     }
 
-    /// The dialect's document printer (`print`, `printc`, `print5`): JSON
-    /// has no splice or fragment printer, so `kit/contract.zig`'s
-    /// `printWith` always reaches this one.
+    /// The dialect's document printer (`print`, `printc`, `print5`), for a
+    /// splice too: JSON has no splice or fragment printer.
     fn print(&self, dialect: Dialect, ast: &AST, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         let t = Type::of(dialect).ok_or(err!(FormatDisabled))?;
         Json::print_in(t, ast, options, out)

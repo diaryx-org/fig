@@ -103,9 +103,9 @@ export class Table {
   // another order writes a row with no parent, links it with `append`,
   // `next` and `first`, and calls `finish` once at the end, which puts the
   // rows in pre-order from the root and moves every comment, region and
-  // mention to its node's new row. The kit's other row writers — Zig's
-  // `RowWriter`, Rust's `fig::kit::rows`, C's `fig_table_finish` — do the
-  // same, held to the same fixtures (`kit/testdata/rows/`).
+  // mention to its node's new row. The kit's other row writers —
+  // `fig-kit`'s `RowWriter`, `fig::kit::rows`, C's `fig_table_finish` — do
+  // the same, held to the same fixtures (`kit/testdata/rows/`).
 
   /** Link row `child` as row `parent`'s last child, naming `parent` as
    *  its parent. A keyvalue's first child is its key, its second its

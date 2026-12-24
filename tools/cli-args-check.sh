@@ -280,9 +280,8 @@ row 2 replace ok.yaml a
 row 0 rename ok.yaml a c
 row 1 rename ok.yaml zz c
 row 2 rename ok.yaml a
-# A rename needs a key, and a name the mapping does not already hold: a
-# sequence item's "key" was the item, whose value the splice overwrote, and
-# a taken name wrote the key twice. Both are the document refusing the edit.
+# A rename needs a key, which a sequence item has not, and a name the mapping
+# does not already hold. Both are the document refusing the edit.
 printf '{"l": [1, 2], "a": 1, "b": 2}\n' >fixtures/r.json
 printf 'a = 1\nb = 2\n' >fixtures/r.toml
 row 1 rename r.json 'l[0]' z
@@ -296,19 +295,17 @@ case "$err" in
 *"already has a key of that name"*) ;;
 *) fail "a rename onto a taken name: $err" ;;
 esac
-# `insert` onto an existing key points at `set` and `replace`, not at the
-# `edit` that is gone.
+# `insert` onto an existing key points at `set` and `replace`.
 err="$(cd fixtures && "$fig" insert ok.yaml a 3 2>&1 >/dev/null || true)"
 case "$err" in
 *"fig replace"*) ;;
 *) fail "insert onto an existing key: $err" ;;
 esac
-# `edit` was split into `replace` and `rename` (cli-5 §7): it is no longer
-# an action, and neither is `--key`.
+# There is no `edit` action, and no `--key`: they are `replace` and `rename`.
 row 2 edit ok.yaml a 2
 row 2 replace --key ok.yaml a c
-# 6.0: the CLI reads and writes no embedded block, so the embed flags are
-# unknown flags.
+# The CLI reads and writes no embedded block, so the embed flags are unknown
+# flags.
 row 2 get --embed frontmatter ok.yaml
 row 2 convert --to-embed semicolons ok.yaml
 row 2 patch --patch-embed frontmatter ok.yaml ok.yaml

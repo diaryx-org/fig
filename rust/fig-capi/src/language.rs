@@ -2,11 +2,12 @@
 //! over the registry (`fig_format_*`, `fig_detect_order`), and the stream
 //! split (`fig_stream_*`).
 //!
-//! A `FigLanguageVTable` becomes a `CLanguage`, a `fig_core` `Language`
-//! whose methods call the vtable: the record is read at the size its writer
-//! states (`normalize`, `abi.gated`), held to `src/contract/runtime.zig`'s
-//! `validateVTable` rules, every string it points to copied, and registered
-//! through `fig_core::registry` — whose own validation and harness then run
+//! A `FigLanguageVTable` becomes a `CLanguage`, a `fig_core` `Language` whose
+//! methods call the vtable: the record is read at the size its writer states
+//! (`normalize`), held to the rules a compiled language is (`validate`), every
+//! string it points to copied, and registered through `fig_core::registry` —
+//! whose own validation and harness then run over it, calling back into the
+//! language as any caller will.
 //! over it, calling back into the language as any caller will.
 
 use core::ffi::{c_char, c_int, c_void, CStr};
@@ -43,13 +44,12 @@ fn native_ext(k: ExtKind) -> u32 {
     1 << (2 + k.ordinal() as u32)
 }
 
-/// `knownLosslessBits`: the envelope, null, and one bit per `ExtKind`.
+/// Every bit fig.h defines: the envelope, null, and one per `ExtKind`.
 fn known_lossless_bits() -> u32 {
     ExtKind::ALL.iter().fold(LOSSLESS_ENVELOPE | NATIVE_NULL, |bits, &k| bits | native_ext(k))
 }
 
-/// `nativeKindsOf`: the kinds `bits` holds natively, or `None` without the
-/// envelope bit.
+/// The kinds `bits` holds natively, or `None` without the envelope bit.
 fn native_kinds_of(bits: u32) -> Option<NativeKinds> {
     if bits & LOSSLESS_ENVELOPE == 0 {
         return None;
@@ -74,7 +74,8 @@ struct Normalized {
     dialect_syntax: Vec<Option<FigSyntax>>,
 }
 
-/// `normalizeSyntax`.
+/// The syntax record at this library's layout, or the refusal for a size too
+/// short for the required fields.
 ///
 /// # Safety
 ///
@@ -126,8 +127,8 @@ unsafe fn normalize_syntax(raw: *const FigSyntax) -> Result<FigSyntax, String> {
     Ok(s)
 }
 
-/// `normalize`: the record at this library's layout, or the refusal for a
-/// version it does not speak or a size too short for the required fields.
+/// The record at this library's layout, or the refusal for a version it does
+/// not speak or a size too short for the required fields.
 ///
 /// # Safety
 ///
@@ -234,8 +235,8 @@ unsafe fn text(p: *const c_char) -> String {
     String::from_utf8_lossy(unsafe { cstr(p) }.unwrap_or(b"")).into_owned()
 }
 
-/// `validateVTable`: the rules a compiled language is held to, over the
-/// record. The `Err` is the refusal.
+/// The rules a compiled language is held to, over the record. The `Err` is the
+/// refusal.
 ///
 /// # Safety
 ///
@@ -348,7 +349,7 @@ fn no_renderers(name: &str, vt: &FigLanguageVTable) -> Result<(), String> {
     Ok(())
 }
 
-/// `validateSyntax`.
+/// The rules one syntax record is held to: `vt`'s own, or a dialect's.
 ///
 /// # Safety
 ///
@@ -403,7 +404,7 @@ unsafe fn dupe(p: *const c_char) -> Option<&'static [u8]> {
     unsafe { cstr(p) }.map(leak_bytes)
 }
 
-/// `delimiterOf`.
+/// The delimiter `d` describes, or `None` when it opens with nothing.
 ///
 /// # Safety
 ///
@@ -416,8 +417,8 @@ unsafe fn delimiter_of(d: &FigCommentDelimiter) -> Option<CommentDelimiter> {
     }
 }
 
-/// `syntaxOf`: the record as a `Syntax`, every string copied, every null
-/// where a value is required its default.
+/// The record as a `Syntax`, every string copied, every null where a value is
+/// required its default.
 ///
 /// # Safety
 ///
@@ -480,7 +481,7 @@ unsafe fn syntax_of(s: &FigSyntax) -> Syntax {
     }
 }
 
-/// `printsOf`: a dialect row's `Prints`, or `None` when it declares none.
+/// A dialect row's `Prints`, or `None` when it declares none.
 ///
 /// # Safety
 ///
@@ -563,7 +564,7 @@ fn literal_z(l: Literal) -> &'static CStr {
     }
 }
 
-/// The C `Refusal` codes a printer names, 1 to 9, as the errors they are.
+/// The refusal codes a printer returns, 1 to 9, as the errors they are.
 fn refusal(code: c_int) -> fig_core::Error {
     match code {
         1 => err!(NullUnsupported),
@@ -579,7 +580,7 @@ fn refusal(code: c_int) -> fig_core::Error {
     }
 }
 
-/// The bytes a `FigStr` a language returned names (`Str.slice() orelse ""`).
+/// The bytes a `FigStr` a language returned names, empty for none.
 ///
 /// # Safety
 ///
@@ -684,8 +685,7 @@ impl CLanguage {
         unsafe { (self.free_bytes)(self.ctx, s) }
     }
 
-    /// `printNodeWith`'s call: the tree from `root` as its table, through
-    /// the vtable's `print`.
+    /// Print the tree from `root`: its table, through the vtable's `print`.
     fn print_from(&self, dialect: Dialect, ast: &AST, root: NodeId, options: &SerializeOptions, out: &mut Vec<u8>) -> fig_core::Result<()> {
         let Some(print) = self.print else { return Err(err!(FormatDisabled)) };
         if !self.caps.serialize {
@@ -746,7 +746,7 @@ impl Language for CLanguage {
     }
 
     /// The row's syntax, else the language's, else none for a read-only
-    /// format (the runtime registry's `Language.syntax`).
+    /// format.
     fn syntax(&self, dialect: Dialect) -> Syntax {
         if let Some(Some(s)) = self.dialect_syntax.get(dialect as usize) {
             return *s;
@@ -759,7 +759,7 @@ impl Language for CLanguage {
     }
 
     /// The vtable's `parse` into fig's table; a refusal's message and offset
-    /// stated with `set_parse_error`, as the registry's `Parser` reports it.
+    /// stated with `set_parse_error`.
     fn parse_table(&self, input: &[u8], dialect: Dialect, out: &mut Table) -> fig_core::Result<()> {
         let mut e = FigError::EMPTY;
         // SAFETY: `input` and `out` outlive the call, and `out` is lent to
@@ -781,8 +781,8 @@ impl Language for CLanguage {
         self.print_from(dialect, ast, node, options, out)
     }
 
-    /// One renderer call, when the vtable fills the slot. A refusal keeps
-    /// the language's words in `last_refusal` (`rendererError`).
+    /// One renderer call, when the vtable fills the slot. A refusal keeps the
+    /// language's words in `last_refusal`.
     fn render(&self, which: Renderer, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<fig_core::Result<()>> {
         let f = self.renderers[renderer_index(which)]?;
         let request = FigRenderRequest {
@@ -879,8 +879,8 @@ impl Language for CLanguage {
     }
 }
 
-/// `Runtime.register`: the record read, held to the rules and registered
-/// with the harness over its samples. The ABI integer of its first row.
+/// The record read, held to the rules and registered with the harness over its
+/// samples. The ABI integer of its first row.
 ///
 /// # Safety
 ///
@@ -908,8 +908,7 @@ pub extern "C" fn fig_language_vtable_version() -> u32 {
     VTABLE_VERSION
 }
 
-/// The status and message a registration's error reports (`c_api.zig`'s
-/// and `wasm_host.zig`'s switches).
+/// The status and message a registration's error reports.
 pub(crate) fn register_failed(out_err: *mut FigError, e: fig_core::Error) -> FigStatus {
     match e.name() {
         "OutOfMemory" => fill_error(out_err, FigStatus::OutOfMemory, b"out of memory"),

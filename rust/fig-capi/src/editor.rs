@@ -1,7 +1,6 @@
-//! Editors: `fig_editor_*`. A `FigEditor` is a boxed
-//! `fig_core::api::Editor` and the buffer the comment reads lend out; each
-//! export decodes its arguments as `src/c_api.zig` does (`decodePath`,
-//! `decodeKeys`, `decodeIndices`, `sliceOf`, every malformed one
+//! Editors: `fig_editor_*`. A `FigEditor` is a boxed `fig_core::api::Editor`
+//! and the buffer the comment reads lend out; each export decodes its
+//! arguments (`path_of`, `keys_of`, `bytes`, every malformed one
 //! `FIG_STATUS_INVALID_ARGUMENT`) and calls the editor.
 
 use core::ffi::c_int;
@@ -43,9 +42,9 @@ unsafe fn editor<'a>(ed: *mut FigEditor) -> Result<&'a mut FigEditor, FigStatus>
     unsafe { ed.as_mut() }.ok_or(FigStatus::InvalidArgument)
 }
 
-/// `decodePath`: the C path as fig-core's, or `InvalidArgument` for a
-/// path over `MAX_PATH_LEN`, a null array with a length, a key segment
-/// with no key pointer, or an unknown kind.
+/// The C path as fig-core's, or `InvalidArgument` for a path over
+/// `MAX_PATH_LEN`, a null array with a length, a key segment with no key
+/// pointer, or an unknown kind.
 ///
 /// # Safety
 ///
@@ -78,9 +77,9 @@ unsafe fn path_of<'a>(ptr: *const FigPathSegment, len: usize) -> Result<Vec<Path
     Ok(out)
 }
 
-/// `decodeKeys`: a `FigStr` array as byte slices, or `InvalidArgument` for
-/// a list over `MAX_KEYS_LEN`, a null array with a length, or an entry
-/// with bytes and no pointer. A zero-length entry is the empty key.
+/// A `FigStr` array as byte slices, or `InvalidArgument` for a list over
+/// `MAX_KEYS_LEN`, a null array with a length, or an entry with bytes and no
+/// pointer. A zero-length entry is the empty key.
 ///
 /// # Safety
 ///
@@ -99,7 +98,7 @@ unsafe fn keys_of<'a>(ptr: *const FigStr, len: usize) -> Result<Vec<&'a [u8]>, F
     ks.iter().map(|k| unsafe { slice_of(k.ptr, k.len) }.ok_or(FigStatus::InvalidArgument)).collect()
 }
 
-/// `sliceOf`, as a `Result`.
+/// `slice_of`, as a `Result`.
 ///
 /// # Safety
 ///
@@ -355,9 +354,8 @@ enum Anchor {
     Dangling,
 }
 
-/// `editorGetComment` and `fillCommentOut`: the comment at `path`, copied
-/// into the handle's scratch buffer and lent out; `NotFound` when there is
-/// none.
+/// The comment at `path`, copied into the handle's scratch buffer and lent
+/// out; `NotFound` when there is none.
 ///
 /// # Safety
 ///

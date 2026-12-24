@@ -1,5 +1,3 @@
-//! Port of src/cli/args.zig, on clap.
-//!
 //! The command line, declared with clap's derive API — `Cli`, an `Action`
 //! per verb, a struct of flags and positionals each — and `parse_config`,
 //! which turns what clap read into the `CliConfig` the actions take: paths
@@ -244,7 +242,7 @@ fn hex4(path: &[u8], at: usize) -> Result<u32, InvalidPath> {
 
 /// Infer the parse strategy from a file's extension, or `None` when the extension
 /// is missing/unrecognized — the caller then falls back to content sniffing
-/// (`Language.detect`) rather than failing outright.
+/// rather than failing outright.
 pub fn detect_language_from_file_ending(file_path: &str) -> Option<Detected> {
     // `--lang <name>` names the language outright, whatever the extension
     // says — it is how a file a compiled format owns by extension is read
@@ -324,7 +322,7 @@ fn lang_arg(name: &str) -> Result<Format, String> {
     })
 }
 
-/// `std.fmt.parseInt(u8/u16, n, 10)`.
+/// `n` in decimal, as `gron::parse_usize` reads it, when it fits a `T`.
 fn parse_int<T: TryFrom<usize>>(n: &str) -> Option<T> {
     let v = gron::parse_usize(n.as_bytes())?;
     T::try_from(v).ok()
@@ -338,8 +336,8 @@ fn width_arg(n: &str) -> Result<u16, String> {
     parse_int(n).ok_or_else(|| "not a number of columns (0 to 65535)".to_string())
 }
 
-/// `--seq`'s strategy. `union` is the word a user would reach for; the Zig
-/// enum member is `unite`, which it also takes.
+/// `--seq`'s strategy. `union` is the word a user would reach for; `unite`,
+/// `SeqStrategy`'s own name for it, is taken too.
 fn seq_arg(name: &str) -> Result<SeqStrategy, String> {
     if name == "union" {
         return Ok(SeqStrategy::Unite);

@@ -6,10 +6,10 @@
 // is followed by MORE content on the line, e.g. a markdown link
 // `[Blog](/x)`, a glob `[a-z]*.md`, BBCode `[b]x[/b]`. Telling that apart
 // from genuine flow (`[80, 443]`) needs unbounded lookahead — find the
-// matching close, then look at what follows — which mirrors the Zig parser's
-// `tok.classifyBracketCommit` (block RHS) / `tok.classifyFlowBracket` (flow
+// matching close, then look at what follows — which mirrors the tokenizer's
+// `classify_bracket_commit` (block RHS) / `classify_flow_bracket` (flow
 // element, and with `ws_ends` a fig object's value) in
-// src/languages/figl/tokenizer.zig.
+// languages/figl/rust/tokenizer.rs.
 //
 // Both external tokens below are DECLINE-only: if the input doesn't have the
 // balanced-then-trailing shape, `scan` returns false having committed no
@@ -46,7 +46,7 @@ static inline bool is_hspace(int32_t c) {
 }
 
 // Skip a single-line quoted span starting at the opening quote (the current
-// lookahead). Mirrors tok.zig's `skipQuotedSpan`: `'` is raw (no escapes),
+// lookahead). Mirrors the tokenizer's `skip_quoted_span`: `'` is raw (no escapes),
 // `"` honors backslash escapes. Leaves the lexer just past the closing quote
 // on success. Returns false (lexer position thereafter unspecified — caller
 // always bails to `return false` itself) if it doesn't close before a
@@ -68,7 +68,7 @@ static bool skip_quoted(TSLexer *lexer) {
   }
 }
 
-// May a `'`/`"` open a quoted span here? Mirrors tok.zig's `quoteOpensSpan`:
+// May a `'`/`"` open a quoted span here? Mirrors the tokenizer's `quote_opens_span`:
 // only at an element start — the first non-whitespace byte after `[`, `{`, a
 // `,`, or a `:`/`=` pair separator, which is where the flow grammar admits a
 // quoted value or key. Anywhere else the quote is ordinary bare-element text
@@ -80,7 +80,7 @@ static bool quote_opens_span(int32_t prev) {
 }
 
 // Scan a balanced `[`/`{` … `]`/`}` group starting at the current lookahead
-// (must be `[` or `{`). Generic like the Zig scanner: any close decrements
+// (must be `[` or `{`). Generic like the tokenizer: any close decrements
 // depth regardless of which open started it. Single-line only — a raw
 // newline before the close fails (multi-line flow is the grammar's own
 // `_flow_gap`'s job; this scanner only recognizes the single-line

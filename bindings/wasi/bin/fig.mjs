@@ -31,9 +31,8 @@ const { WASI } = await import("node:wasi");
 // FIG_WASI_DEBUG=1: dump fd classifications, decisions, and the raw exit code
 // straight to the real stderr (`process.stderr.fd`, bypassing the proxy logic
 // below entirely — these lines always show up even if the proxying itself is
-// what's broken). Diagnostic aid for exactly the kind of "prints only the
-// ExperimentalWarning and nothing else, on some machines/terminals but not
-// others" report this shipped with.
+// what's broken). For a report of a run that prints nothing on some machines
+// or terminals but not others.
 const DEBUG = !!process.env.FIG_WASI_DEBUG;
 function debug(...args) {
   if (DEBUG) console.error("[fig-wasi debug]", ...args);
@@ -101,31 +100,17 @@ if (process.platform !== "win32") preopens["/"] = "/";
 //    `fig get x.yaml | jq`, `` out=$(fig get x.yaml) ``, or a test
 //    harness/CI runner capturing output — all of which use OS pipes),
 //    surfacing as a bare `error: WriteFailed`/read failure with no
-//    indication it's a plumbing issue rather than a real one. Confirmed
-//    empirically: a plain `fs.writeSync(1, buf, 0, buf.length, 0)` throws
+//    indication it's a plumbing issue rather than a real one: a plain `fs.writeSync(1, buf, 0, buf.length, 0)` throws
 //    ESPIPE against a piped stdout, while the non-positional
 //    `fs.writeSync(1, buf)` succeeds fine.
 //
-// The fix originally only proxied pipes/sockets, on the assumption that a
-// real regular file and a real TTY both already work with `node:wasi`'s
-// direct-fd path. The regular-file half of that held up; the TTY half
-// didn't: a *second*, distinct `node:wasi` gap showed up on a real terminal
-// — `wasi.start()` returned exit code 1 with zero bytes written to either
-// stream, for every action including `help`, which does nothing but print.
-// The likely cause is fig's very first call in `main()`
-// (`Io.Terminal.Mode.detect`, checking whether stdout/stderr can take color)
-// failing against a real TTY fd under `node:wasi`, with the guest's entry
-// then exiting silently rather than surfacing the error — this sandbox
-// never has a real TTY on fd 1/2 (always reports as a Pipe), which is why
-// only pipes/sockets were caught and fixed here originally.
+// 2. On a real TTY, `wasi.start()` can return exit code 1 with nothing
+//    written to either stream, for every action including `help`. No test
+//    reaches this: a test runner's fds are pipes.
 //
-// Given two independent, unrelated `node:wasi` gaps have now turned up for
-// "not a plain regular file," the safer rule is to trust only what's
-// actually been proven to work directly: a genuine regular file. Everything
+// So only a genuine regular file is handed to the guest directly. Everything
 // else (pipe, socket, TTY, character device) gets proxied through a temp
-// regular file — which positional I/O (the pipe bug) and, empirically,
-// `Io.Terminal.Mode.detect` (the TTY bug — fixed by never handing `node:wasi`
-// a real TTY fd at all) both work against reliably. stdout/stderr are
+// regular file, which works against both gaps. stdout/stderr are
 // buffered to temp files during the run and forwarded through Node's
 // ordinary `process.stdout`/`process.stderr` writers afterward, once
 // `wasi.start()` (synchronous — blocks until the guest's `_start` returns)
@@ -142,10 +127,8 @@ if (process.platform !== "win32") preopens["/"] = "/";
 // with no writer that closes it (a shell's own stdin passed through as a
 // pipe rather than a real TTY — common inside another program, an
 // IDE-integrated terminal, tmux, etc.) never reaches EOF, so unconditionally
-// draining it hangs forever even for `fig version`, which never touches
-// stdin. Confirmed empirically: `node bin/fig.mjs version` with stdin
-// attached to an open-but-silent pipe hung indefinitely before this guard
-// was added.
+// draining it would hang forever even for `fig version`, which never touches
+// stdin.
 function isRegularFile(fd) {
   return fstatSync(fd).isFile();
 }

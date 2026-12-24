@@ -1,6 +1,5 @@
-//! `Document` and `Editor` are `UnwindSafe` and `RefUnwindSafe`, as they were
-//! when they held the C library's pointers: a caller may hold one across
-//! `catch_unwind`.
+//! `Document` and `Editor` are `UnwindSafe` and `RefUnwindSafe`: a caller may
+//! hold one across `catch_unwind`.
 
 fn unwind_safe<T: std::panic::UnwindSafe + std::panic::RefUnwindSafe>() {}
 

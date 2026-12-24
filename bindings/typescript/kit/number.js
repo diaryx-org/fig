@@ -1,7 +1,7 @@
 // `import * as N from "@diaryx/fig/kit/number"`: how a number's lexeme is
 // spelled for a format — the kit's `number.rs` (rust/fig-kit), answering through its
 // WebAssembly module (`rules.js`), so a language written here spells a
-// number exactly as a Zig language does.
+// number exactly as a compiled language does.
 //
 // A number row's `text` is its source lexeme, verbatim: `0xff`, `1_000`,
 // `.5`, `+7`. A printer's instinct is to write it back as it stands, and
@@ -74,7 +74,7 @@ export function nonFinite(raw) {
 /** `raw` as a format that spells `s` writes it: itself when spellable,
  *  else canonical. A non-finite `raw` is respelled in `s`'s own words, and
  *  refused (a `LanguageError` with `Refusal.NonFiniteNumber`) when `s` has
- *  none — the Zig kit's `write`. */
+ *  none — the Rust kit's `number::write`. */
 export function text(raw, s) {
   const v = nonFinite(raw);
   if (v !== null) {

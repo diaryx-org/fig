@@ -1,5 +1,3 @@
-//! Port of kit/src/row_writer.zig.
-//!
 //! A parser's way of writing the node table fig hands it
 //! (docs/proposals/core-only.md §4.9): a node is a row, added in whatever
 //! order the parser meets it, and linked to its siblings and children
@@ -12,8 +10,7 @@
 //! A text is written as `Table::text` writes it: a slice of the table's
 //! source stays there (so slice `Table::source_arc`, not a copy), any other
 //! is copied into the table's buffer. A slice `node` hands back may point
-//! into that buffer: read it, don't keep it (the borrow checker holds you
-//! to that here).
+//! into that buffer: read it, don't keep it.
 
 use std::sync::Arc;
 
@@ -23,9 +20,7 @@ use super::span::Span;
 use super::table::{self, Table, NONE};
 use crate::Result;
 
-/// The rows of a table being written. Zig's is a pointer to the table,
-/// passed by value; here it borrows the table mutably, and the functions
-/// that took one by value take `&mut RowWriter`.
+/// The rows of a table being written.
 #[derive(Debug)]
 pub struct RowWriter<'t> {
     pub t: &'t mut Table,
@@ -420,7 +415,7 @@ impl<'t> RowWriter<'t> {
     }
 
     /// The `Document` a parser's finished table is, adopted. A parser writes
-    /// a well-formed tree, so a refusal is a bug in it (a panic, as in Zig).
+    /// a well-formed tree, so a refusal is a bug in it (a panic).
     pub fn adopt(source: Arc<[u8]>, t: &mut Table) -> Result<Document> {
         let ast = match AST::adopt(source.clone(), t, ast::Spans::Required) {
             Ok(a) => a,

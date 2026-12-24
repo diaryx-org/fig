@@ -1,8 +1,7 @@
-//! TOML for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! TOML for [fig](https://docs.rs/fig): fig's own parser, printer and editing
+//! rules for the language, in pure Rust, registered with fig's core, which
+//! carries no language until a crate like this one registers it. Typed values
+//! go to and from it as they do with `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_toml::from_str(input)?;
@@ -22,8 +21,6 @@
 //! itself, as fig's CLI does.
 //!
 //! # The language
-//!
-//! Port of languages/toml/src/toml.zig.
 //!
 //! TOML 1.0 and 1.1 (draft): `Toml`, the `Language` fig reads, edits and
 //! writes TOML through.
@@ -53,7 +50,7 @@ use fig_kit::table::{self, Table};
 use fig_kit::{convert, language};
 use fig_kit::{err, Result};
 
-/// Zig's `toml.Type`: the dialect enum, in declaration order.
+/// The dialects, in `Dialect` ordinal order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Type {
     /// TOML 1.0.0 (stable, finalized).
@@ -79,7 +76,7 @@ impl Type {
     }
 }
 
-/// Zig's `Language.default_type`.
+/// The dialect `toml` reads as when no version is named.
 pub const DEFAULT_TYPE: Type = Type::Toml1_1;
 
 /// The four datetimes and `inf`/`nan` floats are native; `null` is not —
@@ -138,7 +135,7 @@ pub fn syntax(_t: Type) -> Syntax {
         flow_map_pad: b" ",
         empty_seq_literal: Some(b"[]"),
         // A non-flow TOML sequence is an array-of-tables (use
-        // `appendTableToArray`), and TOML has no block scalar array — so
+        // `append_container_to_seq`), and TOML has no block scalar array — so
         // the generic block-sequence edits refuse with `NotAnInlineArray`.
         block_seq_editable: false,
         // A section format: a `[table]`, `[[array]]` or dotted table is
@@ -217,9 +214,9 @@ impl Language for Toml {
         syntax(Type::of(dialect).unwrap_or(DEFAULT_TYPE))
     }
 
-    /// The contract's parse thunk for a parser that collects: every error
-    /// the recovering parse found (or the one a single-shot parse stopped
-    /// at) as the table's diagnostics, then its warnings on success.
+    /// Parses collecting: every error the recovering parse found (or the one a
+    /// single-shot parse stopped at) as the table's diagnostics, then its
+    /// warnings on success.
     fn parse_table(&self, input: &[u8], dialect: Dialect, out: &mut Table) -> Result<()> {
         let t = type_of(dialect)?;
         let mut report = parser::Report::default();
@@ -260,8 +257,8 @@ impl Language for Toml {
     fn print_node(&self, dialect: Dialect, ast: &AST, node: NodeId, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         type_of(dialect)?;
         if options.splice || options.strip_comments {
-            // As the runtime registry prints one: the subtree's table, read
-            // back and handed to `print` (which takes the splice printer).
+            // The subtree's table, read back and handed to `print` (which
+            // takes the splice printer).
             let mut t = convert::document_to_table(ast, node)?;
             if options.strip_comments {
                 t.comments.clear();
@@ -281,8 +278,7 @@ impl Language for Toml {
     }
 }
 
-/// `parse`, adopting the parser's table the way Zig's `Language.parse`
-/// does (`Parser.parse`), for callers holding the `Type`.
+/// `input` as a `Document`, for callers holding the `Type`.
 pub fn parse(input: &[u8], t: Type) -> Result<fig_kit::document::Document> {
     parser::parse(input, t)
 }

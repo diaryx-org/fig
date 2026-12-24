@@ -1,9 +1,9 @@
-//! The tokens of an XML-shaped format: fig-kit's port of the Zig kit's `xml.zig`, the
-//! tokenizer fig's plist reads with. It is lexical and knows nothing of
-//! which elements mean what. Comments, processing instructions (the
-//! `<?xml …?>` declaration among them) and a DOCTYPE are skipped; a DOCTYPE
-//! with an internal subset is refused. Entity references are left in the
-//! spans for the language to decode.
+//! The tokens of an XML-shaped format, by fig-kit's `xml`: the tokenizer fig's
+//! plist reads with. It is lexical and knows nothing of which elements mean
+//! what. Comments, processing instructions (the `<?xml …?>` declaration among
+//! them) and a DOCTYPE are skipped; a DOCTYPE with an internal subset is
+//! refused. Entity references are left in the spans for the language to
+//! decode.
 
 use fig_core::kit::xml as core_xml;
 

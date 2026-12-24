@@ -1,12 +1,9 @@
-//! Port of kit/src/ast/options.zig.
-//!
 //! What a printer is asked for and how it can fail: the options every
 //! printer takes and the errors it may return. The kit's, since a printer is
 //! a language's; core's serializer dispatch (`serialize.rs`) passes them on.
 
-/// Knobs controlling how a value is rendered. The defaults reproduce fig's
-/// historical output (pretty-printed, two-space indent), so
-/// `SerializeOptions::default()` is a no-op change for existing callers.
+/// Knobs controlling how a value is rendered. By default, pretty-printed with
+/// a two-space indent.
 ///
 /// Honored where each setting is meaningful:
 ///   * `pretty` — JSON/JSON5 (multi-line vs. minified) and ZON (`zig fmt`
@@ -54,8 +51,9 @@ pub struct SerializeOptions {
     /// `pretty` gate on its indentation reads this instead — figl, whose
     /// canonical output is unindented and which, asked, prefixes each line
     /// with `2 × depth` cosmetic spaces ahead of the `> ` markers that carry
-    /// its depth (docs/spec.md §3.3's "clean" convention). Every other format
-    /// ignores it.
+    /// its depth (docs/spec.md §3.3's "clean" convention). That is figl's
+    /// `printer::print`; its `Language::print` clears the flag, so a print
+    /// through the registry stays unindented. Every other format ignores it.
     pub indent_requested: bool,
     /// Fragment path only: render a container root inline, in *flow*
     /// (`[a, b]` / `{ k = v }`), rather than in a block spelling. The
@@ -68,7 +66,7 @@ pub struct SerializeOptions {
     pub flow: bool,
     /// Fragment path only: render the value as the editor takes it spliced
     /// into a document, not as a document of its own. A printer whose
-    /// document differs from that declares `printSplice`: plist's drops the
+    /// document differs from that has a `print_splice`: plist's drops the
     /// XML declaration, DOCTYPE and `<plist>` wrapper; NestedText's writes a
     /// scalar as its plain text, since the editor's renderers spell the `>`
     /// block where the value lands. Set by the bindings' editor splice paths
@@ -91,8 +89,8 @@ impl Default for SerializeOptions {
     }
 }
 
-/// `SerializeError`: the canonical set of ways serialization can fail, by
-/// Zig error name. `WriteFailed` is the writer's own (`Writer.Error`).
+/// The canonical set of ways serialization can fail, by error name.
+/// `WriteFailed` is the writer's own.
 ///
 /// - `UnresolvedAlias`: an alias reached a printer with no reference layer
 ///   (materialize first)

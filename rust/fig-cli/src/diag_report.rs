@@ -1,5 +1,3 @@
-//! Port of src/cli/diag_report.zig.
-//!
 //! CLI-only teaching-style diagnostic rendering: cargo/rustc-shaped
 //! `file:line:col` reports with a source-line gutter and a colored
 //! underline, plus the shared `--quiet`/`--strict` warning contract every
@@ -58,13 +56,12 @@ pub fn print_diag(
     term.set_color(Color::Reset)?;
     term.print(format_args!("{}:{}:{}\n", file, loc.line, loc.column))?;
 
-    // Mirrors `renderReport`'s source-line + caret, but in the cargo/rustc
-    // gutter shape: a blank `|` line, the numbered source line, then a
-    // highlight line under the offending span carrying `short_label`. Capped
-    // so a pathological line can't flood the terminal; the highlight mirrors
-    // tabs in the source to stay aligned under them. The gutter's width
-    // tracks the line number's digit count so the blank/highlight `|` lines
-    // up under the source line's `|`.
+    // The cargo/rustc gutter shape: a blank `|` line, the numbered source
+    // line, then a highlight line under the offending span carrying
+    // `short_label`. Capped so a pathological line can't flood the terminal;
+    // the highlight mirrors tabs in the source to stay aligned under them. The
+    // gutter's width tracks the line number's digit count so the
+    // blank/highlight `|` lines up under the source line's `|`.
     const MAX_SHOWN: usize = 160;
     let shown = &loc.line_text[..loc.line_text.len().min(MAX_SHOWN)];
     if shown.is_empty() {
@@ -138,7 +135,7 @@ pub fn report_parse_error(
     print_diag(term, source, file, offset, end, "error", Color::Red, message, short_label)?;
     term.flush()?;
     // A file that does not parse is a failure on the document, not a wrong
-    // command line: exit 1, as `check` and the editing actions always did.
+    // command line: exit 1, as `check` and the editing actions do.
     fileio::exit(1);
 }
 
@@ -222,7 +219,7 @@ fn report_unhandled_impl(term: &mut Terminal, err: Error, file: Option<&str>, bi
             help_line(term, "note", ": a comment written inside a flow collection is discarded when the file is read back, so there is nowhere on that line to put one that would survive — and the line above it, and its end, belong to the key the collection is the value of.\n")?;
             help_line(term, "help", &format!(": comment the whole collection instead — `{binary_name} comment <file> <path-without-the-index> <text>` — or rewrite it with one item per line, where each item does own its line.\n"))?;
         }
-        // `--seq` (`Editor.set_sequence`) is the only caller that reaches here.
+        // `--seq` (`Editor::set_sequence`) is the only caller that reaches here.
         "UnsupportedShape" => {
             term.write_str(": this is not a flat list of scalars, so `--seq` cannot diff it\n")?;
             help_line(term, "note", ": `--seq` pairs new items with current ones by value, so both lists must be non-empty and every item on each side must be a scalar that parses on its own. TOML never qualifies — its scalars cannot stand alone as a document.\n")?;
@@ -241,14 +238,14 @@ fn report_unhandled_impl(term: &mut Terminal, err: Error, file: Option<&str>, bi
             help_line(term, "note", ": nothing was written — the edit was rolled back, and the file is byte-for-byte as it was.\n")?;
         }
         // A delete the editor rolled back because its result read back with
-        // more changed than the one entry (`Editor.keepOthers`).
+        // more changed than the one entry (`Editor::keep_others`).
         "DeleteChangedOtherValues" => {
             term.write_str(": deleting that would change other values in the document, so it was not done\n")?;
             help_line(term, "note", ": nothing was written — the edit was rolled back, and the file is byte-for-byte as it was.\n")?;
         }
         // A replace, insert, move or reorder the editor rolled back because
         // its result read back as something other than what was asked
-        // (`Editor.readsBack`).
+        // (`Editor::reads_back`).
         "EditReadsBackWrong" => {
             term.write_str(": the file would not read back as that edit asks — other values would change, or the value written would read as another — so it was not done\n")?;
             help_line(term, "note", ": nothing was written — the edit was rolled back, and the file is byte-for-byte as it was.\n")?;

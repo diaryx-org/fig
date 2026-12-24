@@ -1,7 +1,6 @@
-//! What the C library and the wasm module both do with the language: name
-//! its dialect rows, parse into a table of their own, print a table fig
-//! hands over, render and split a stream — `kit/src/contract.zig`'s
-//! `VTable` thunks, over the `Language` trait.
+//! What the C library and the wasm module both do with the language, over the
+//! `Language` trait: name its dialect rows, parse into a table of their own,
+//! print a table fig hands over, render and split a stream.
 
 use std::sync::Arc;
 
@@ -12,9 +11,8 @@ use fig_core::kit::table::{self, Table};
 use fig_core::kit::ast::SerializeOptions;
 use fig_core::kit::Error;
 
-/// A dialect row, as `kit/contract.zig`'s `VTable` lists them: each
-/// declared dialect, then each `--spec` version of one, named
-/// `<dialect>-<version>`, which claims no extension of its own.
+/// A dialect row: each declared dialect, then each `--spec` version of one,
+/// named `<dialect>-<version>`, which claims no extension of its own.
 // The wasm module reads a row's name alone; the C library all of it.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 pub struct Row {
@@ -44,7 +42,7 @@ pub fn rows(l: &dyn Language) -> Vec<Row> {
     out
 }
 
-/// The dialect the row named `name` selects (`typeOf`).
+/// The dialect the row named `name` selects.
 pub fn dialect_of(rows: &[Row], name: &[u8]) -> Option<Dialect> {
     rows.iter().find(|r| r.name == name).map(|r| r.dialect)
 }
@@ -53,7 +51,7 @@ pub fn dialect_of(rows: &[Row], name: &[u8]) -> Option<Dialect> {
 pub struct Refusal {
     pub message: Vec<u8>,
     pub byte_offset: usize,
-    /// A printer's refusal, as fig.h's `FigRefusal` numbers it; 0 for any
+    /// A printer's refusal, as `refusal_code` numbers it; 0 for any
     /// other.
     pub code: i32,
 }
@@ -67,7 +65,7 @@ impl Refusal {
 /// Parse `input` in `dialect` into a table of this library's own. A parser
 /// with a report has written its errors (or, on success, its warnings) into
 /// the table's diagnostics; a refusal is the first error it wrote, else the
-/// parser's error name (`kit/contract.zig`'s `parse`).
+/// parser's error name.
 pub fn parse(l: &dyn Language, dialect: Dialect, input: &[u8]) -> (Table, Result<(), Refusal>) {
     let source: Arc<[u8]> = Arc::from(input);
     let mut t = Table::init(source.clone());
@@ -120,7 +118,7 @@ pub fn serialize_options(pretty: bool, strip_comments: bool, indent: u8, width: 
     SerializeOptions { pretty, strip_comments, indent, width, splice, flow, ..SerializeOptions::default() }
 }
 
-/// Print the table `view` shows in `dialect` (`kit/contract.zig`'s `print`).
+/// Print the table `view` shows in `dialect`.
 pub fn print(l: &dyn Language, dialect: Dialect, view: &table::View<'_>, options: &SerializeOptions) -> Result<Vec<u8>, Refusal> {
     let doc = convert::view_to_document(Arc::from(&b""[..]), view).map_err(|_| Refusal::of(b"a malformed table"))?;
     let mut out = Vec::new();
@@ -128,7 +126,7 @@ pub fn print(l: &dyn Language, dialect: Dialect, view: &table::View<'_>, options
     Ok(out)
 }
 
-/// `refusalOf`: the `FigRefusal` a printer's error is.
+/// The refusal code of a printer's error; 0 for one that has none.
 fn refusal_code(e: Error) -> i32 {
     match e.0 {
         "NullUnsupported" => 1,
@@ -150,8 +148,7 @@ fn refusal_code(e: Error) -> i32 {
 pub const RENDERERS: [Renderer; 7] =
     [Renderer::Value, Renderer::Entry, Renderer::Item, Renderer::Tail, Renderer::Key, Renderer::KeyName, Renderer::String];
 
-/// The literal kind a request names; a name fig does not know is a string
-/// (`Literal.parse(...) orelse .string`).
+/// The literal kind a request names; a name fig does not know is a string.
 pub fn literal_of(name: &[u8]) -> Literal {
     Literal::parse(name).unwrap_or(Literal::String)
 }

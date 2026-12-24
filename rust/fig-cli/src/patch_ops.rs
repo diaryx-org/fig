@@ -1,5 +1,3 @@
-//! Port of src/cli/patch_ops.zig.
-//!
 //! The CLI's half of `fig patch`: the per-format dispatch that turns a target
 //! `Format` into "which language, which dialect, and which target do patch
 //! subtrees render as", and the slice-in/slice-out wrapper the `patch` action

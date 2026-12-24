@@ -1,8 +1,8 @@
 //! A serde [`Deserializer`] over a parsed fig document.
 //!
-//! Walks the node graph exposed by the traversal C ABI directly, with no
-//! intermediate value type. `id == None` means "no node", which we treat as
-//! YAML null (e.g. an empty document, or a missing mapping value).
+//! Walks the node graph of the parsed document directly, with no intermediate
+//! value type. `id == None` means "no node", which we treat as YAML null (e.g.
+//! an empty document, or a missing mapping value).
 
 use serde::Deserializer;
 use serde::de::{self, DeserializeOwned, DeserializeSeed, EnumAccess, VariantAccess, Visitor};
@@ -13,8 +13,8 @@ use crate::{Document, Format};
 use crate::{FigNodeId, FigNodeKind};
 
 /// Deserialize `input`, written in `format`, into a typed value. Every
-/// registered [`Format`] reads — a bundled language whose crate feature is on,
-/// and a language registered through [`crate::language::register`].
+/// registered [`Format`] reads: one from a language crate fig ships, and one
+/// registered through [`crate::language::register`].
 pub fn from_slice<T: DeserializeOwned>(input: &[u8], format: Format) -> Result<T, Error> {
     let parsed = Document::parse(input, format)?;
     // Read through YAML's aliases and `<<` merges, as `to_value` does.

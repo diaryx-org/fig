@@ -1,5 +1,3 @@
-//! Port of languages/ini/src/tokenizer.zig.
-//!
 //! INI tokenizer. Turns an INI `&[u8]` into a list of Tokens.
 //!
 //! INI is line-oriented and, like TOML, context-sensitive: the same byte means
@@ -9,7 +7,7 @@
 //!
 //! Deliberately narrow scope vs. the many incompatible things "INI" means in
 //! the wild: `=` is the only separator (`.properties`'s `:`/bare-whitespace
-//! forms live in that format instead — see `lang/properties/`), `;` and
+//! forms live in that format instead — see `languages/properties/`), `;` and
 //! `#` both start comments, and — the one rule that most affects real-world
 //! files — **a comment must be the first non-whitespace content on its line**.
 //! There is no same-line trailing `# ...` after a value: many real INI files
@@ -55,7 +53,7 @@ impl TokenKind for Kind {
     }
 }
 
-/// `TokenizeError`: the names `tokenize` returns.
+/// The names `tokenize` returns.
 pub const TOKENIZE_ERRORS: &[&str] =
     &["UnexpectedCarriageReturn", "UnclosedSection", "MissingEquals", "TrailingContent", "OutOfMemory"];
 
@@ -200,8 +198,8 @@ impl<'a> Tokenizer<'a> {
     /// A `Text` token over `[start, end)` with the surrounding spaces and tabs
     /// left out. Trimmed from the front first and the back no further than
     /// that, so a run that is ALL whitespace — `[ ]`'s name — is an empty span
-    /// at its end rather than an inverted one (start past end), which the
-    /// parser read as garbage and the printer once crashed on.
+    /// at its end rather than an inverted one (start past end), which slicing
+    /// would panic on.
     fn emit_trimmed(&mut self, start: usize, end: usize) {
         let s = trim_start(self.str, start);
         self.emit(Kind::Text, s, trim_end(self.str, s, end));

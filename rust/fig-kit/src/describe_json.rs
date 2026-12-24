@@ -1,14 +1,11 @@
-//! Port of kit/src/describe_json.zig.
-//!
 //! A language's description as the helper wire carries it
 //! (docs/helper-protocol.md, "The description"): the JSON a helper answers
-//! `describe` with. Zig writes it from the C vtable records
-//! `kit/contract.zig` builds from a language module; here it is written from
-//! the `Language` trait directly, through the same records: the dialect rows
+//! `describe` with, written from the `Language` trait: the dialect rows
 //! (each declared dialect, then each `--spec` version of one, named
 //! `<dialect>-<version>`), their extensions, the syntax of each row when the
 //! language is editable, and the renderers it declares. The inverse of
-//! fig's `src/contract/wire.zig`'s `vtableFromDescription`, field for field.
+//! `language_from_description` in `rust/fig-core/src/wire.rs`, field for
+//! field.
 //!
 //! The C records carry NUL-terminated strings, so a declared string is
 //! written up to its first NUL byte, as the vtable reads it back; samples
@@ -18,7 +15,7 @@ use super::ast::ExtKind;
 use super::language::Language;
 use super::manifest::{CommentDelimiter, Dialect, NativeKinds, Syntax};
 
-/// A dialect row, as `kit/contract.zig`'s `VTable` lists them.
+/// A dialect row, as the C vtable lists them.
 struct Row {
     name: Vec<u8>,
     /// The declared row it is, or is a version of.
@@ -282,8 +279,8 @@ fn opt_str(w: &mut Vec<u8>, s: Option<&[u8]>) {
     }
 }
 
-/// `std.json`'s string encoding: quoted, `"` and `\` escaped, the C0
-/// controls as `\b \f \n \r \t` or `\u00xx`, every other byte as itself.
+/// A JSON string: quoted, `"` and `\` escaped, the C0 controls as
+/// `\b \f \n \r \t` or `\u00xx`, every other byte as itself.
 fn str(w: &mut Vec<u8>, s: &[u8]) {
     const HEX: &[u8; 16] = b"0123456789abcdef";
     w.push(b'"');

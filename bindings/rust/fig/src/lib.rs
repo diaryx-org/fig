@@ -8,10 +8,9 @@ mod error;
 mod language_crate;
 mod value;
 
-// The core is `fig-core`, in Rust. Its `api` is fig's C ABI less the
-// marshalling — the same calls under the same names, the same argument
-// checks and the same statuses — so this crate reads as it did over
-// `libfig`: `fig_parse_ex` is `capi::Document::parse_ex`, and so on.
+// The core is `fig-core`. Its `api` is fig's C ABI less the marshalling: the
+// same calls under the same names, the same argument checks and the same
+// statuses. `fig_parse_ex` is `capi::Document::parse_ex`, and so on.
 pub(crate) use fig_core::api as capi;
 
 #[cfg(feature = "derive")]
@@ -26,12 +25,8 @@ use std::os::raw::c_int;
 pub use diagnostics::{Warning, WarningCause, WarningCode};
 pub use editor::{Editor, Segment};
 
-/// The out-of-process carrier of a runtime language: JSON-RPC over stdio,
-/// read and written with `serde_json`. With the `helper` feature.
 #[cfg(feature = "helper")]
 pub mod helper;
-/// The kit's number and datetime rules, which fig's own languages are
-/// written with.
 pub mod kit;
 pub mod language;
 #[cfg(test)]
@@ -118,7 +113,7 @@ impl Format {
 
     /// The registered format named `name` (`"json5"`, `"yaml"`, `"yaml-1.1"`,
     /// or a language registered at runtime). `None` when nothing answers to it
-    /// in this process — a misspelling, or a language this build compiled out.
+    /// in this process — a misspelling, or a language no crate registered.
     pub fn by_name(name: &str) -> Option<Format> {
         // A name is a C string at the ABI: one holding a NUL names nothing.
         if name.contains('\0') {
@@ -193,8 +188,8 @@ fn format_name_static(abi: c_int) -> &'static str {
 }
 
 /// Controls how [`Value::serialize_with`] renders output. The [`Default`] is
-/// fig's historical style (pretty-printed, two-space indent), so
-/// [`Value::serialize`] is exactly `serialize_with(format, SerializeOptions::default())`.
+/// pretty-printed with a two-space indent, and [`Value::serialize`] is exactly
+/// `serialize_with(format, SerializeOptions::default())`.
 ///
 /// Each language reads the options it has a use for. Of the bundled ones,
 /// `pretty` is honored by `json` (multi-line vs. minified), `zon` (`zig fmt`

@@ -1,9 +1,7 @@
-//! Port of src/cli/external.zig.
-//!
 //! The git-style subcommand handoff: a word `parse_config` has no action for
 //! (`fig schema ...`) becomes a `fig-schema ...` executable looked up on PATH,
 //! so a sibling tool can add a verb to `fig` without fig knowing it exists.
-//! `fig-schema` is the case this was written for; nothing here knows the name.
+//! `fig-schema` is one such tool; nothing here knows the name.
 //!
 //! Two things git does that this deliberately does not:
 //!
@@ -11,7 +9,7 @@
 //!   no libexec directory to search — every one of its siblings installs into
 //!   the same `bin` the shell already looks in, via Homebrew, npm, or cargo —
 //!   so PATH is the whole lookup, and the not-found report says so.
-//! * git rewrites the child's argv[0] and exports GIT_* variables to describe
+//! * git rewrites the child's `argv[0]` and exports GIT_* variables to describe
 //!   the repository it found. There is no equivalent state here: fig holds
 //!   nothing across a command, so the child gets the environment unmodified.
 //!
@@ -86,8 +84,8 @@ fn report_impl(term: &mut Terminal, binary_name: &str, opts: &ExternalOptions, e
     if err.is_none() || err == Some(err!(FileNotFound)) {
         if let Some(program) = &opts.program {
             write_error(term, &format!("`{}` is not a fig command, and no `{}` was found on your PATH.\n", opts.name, program))?;
-            // A verb fig had and no longer does — said only once the PATH
-            // lookup found nothing, so a real `fig-edit` still runs.
+            // `edit` gets a note naming the verbs that do its work, and only
+            // once the PATH lookup found nothing, so a real `fig-edit` runs.
             if opts.name == "edit" || opts.name == "e" {
                 write_note(term, "fig 5 split `edit` in two: `fig replace <file> <path> <value>` replaces a value, `fig rename <file> <path> <name>` renames a key.\n")?;
             } else {

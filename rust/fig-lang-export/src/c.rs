@@ -1,7 +1,6 @@
-//! The language as a static library of its own (`kit/src/c_language.zig`):
-//! a `FigLanguageVTable` built from the `Language` (`kit/src/contract.zig`'s
-//! `VTable`, the inverse of `fig-capi`'s `CLanguage`), registered through
-//! fig's `fig_language_register`, which `libfig.a` resolves at link.
+//! The language as a static library of its own: a `FigLanguageVTable` built
+//! from the `Language` (the inverse of `fig-capi`'s `CLanguage`), registered
+//! through fig's `fig_language_register`, which `libfig.a` resolves at link.
 //!
 //! The record is built once, at the first registration, and lives for the
 //! process, as fig.h requires of a registered language's. Its `ctx` is the
@@ -89,7 +88,7 @@ unsafe fn ctx<'a>(ctx: *mut c_void) -> &'a Ctx {
 }
 
 /// A NUL-terminated copy of `s` up to its first NUL, for the life of the
-/// process (Zig's comptime `z`).
+/// process.
 fn z(s: &[u8]) -> *const c_char {
     let end = s.iter().position(|&b| b == 0).unwrap_or(s.len());
     CString::new(&s[..end]).map_or(core::ptr::null(), |c| c.into_raw().cast_const())
@@ -121,7 +120,7 @@ fn give(bytes: Vec<u8>) -> FigStr {
     FigStr { ptr: b.as_ptr(), len: b.len() }
 }
 
-/// `ErrorInfo.set`: the message (cut to what the record holds) and offset.
+/// `r` into `err`: the message (cut to what the record holds) and offset.
 ///
 /// # Safety
 ///
@@ -141,7 +140,7 @@ unsafe fn fail(err: *mut FigError, r: &Refusal) {
     }
 }
 
-/// `losslessBits`: the envelope, null, and one bit per `ExtKind`.
+/// The envelope, null, and one bit per `ExtKind` in `k`; 0 for `None`.
 fn lossless_bits(k: Option<NativeKinds>) -> u32 {
     let Some(k) = k else { return 0 };
     let mut bits = 1 | if k.null { 1 << 1 } else { 0 };
@@ -160,7 +159,7 @@ fn delimiter(d: Option<fig_core::kit::language::CommentDelimiter>) -> FigComment
     }
 }
 
-/// `syntaxDesc`: the record of `s`, every string copied.
+/// The record of `s`, every string copied.
 fn syntax_desc(s: &Syntax) -> FigSyntax {
     let mut out = FigSyntax::DEFAULT;
     out.comments = FigComments { line: delimiter(s.comments.line), trailing: delimiter(s.comments.trailing), block: delimiter(s.comments.block) };
@@ -210,7 +209,7 @@ fn leak<T>(v: Vec<T>) -> *const T {
     Box::leak(v.into_boxed_slice()).as_ptr()
 }
 
-/// The record of `l` (`VTable(L, "")`'s `vtable`).
+/// The record of `l`.
 fn vtable(l: &'static dyn Language) -> FigLanguageVTable {
     let caps = l.caps();
     let rows = lang::rows(l);
@@ -224,8 +223,8 @@ fn vtable(l: &'static dyn Language) -> FigLanguageVTable {
         .zip(&syntaxes)
         .map(|(r, &syntax)| {
             let d = &dialects_of[r.of];
-            // Every extension of the language goes to the dialect named
-            // after it, else to the first (`extensionsOf`).
+            // Every extension of the language goes to the dialect named after
+            // it, else to the first.
             let extensions = if r.declared {
                 let mut exts: Vec<*const c_char> = l
                     .extensions()

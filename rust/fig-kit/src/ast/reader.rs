@@ -1,13 +1,10 @@
-//! Port of kit/src/ast/reader.zig.
-//!
 //! Navigation helpers + opt-in YAML reference-layer resolution — the
 //! read-path surface of `AST` (the mirror of the write path in
-//! `builder.rs`). Zig's functions take any tree (`anytype`) with `node(id)`,
-//! `root`, `merge_key` and `anchorIterator`; here they are `AST` methods.
+//! `builder.rs`).
 //!
 //! Errors: `NotAContainer`, `NotAMapping`, `NotASequence`, `NotFound`,
-//! `InvalidDocument`; and the resolution errors (`ResolveError`):
-//! `UndefinedAlias`, `AliasCycle`, `TooDeep`, `NotAMapping`.
+//! `InvalidDocument`; and the resolution errors: `UndefinedAlias`,
+//! `AliasCycle`, `TooDeep`, `NotAMapping`.
 
 use super::{Node, NodeId, NodeKind, AST};
 use crate::err;
@@ -21,7 +18,7 @@ pub enum PathSegment<'a> {
     Index(usize),
 }
 
-/// `ResolveError`: the names the reference-layer resolution returns.
+/// The names the reference-layer resolution returns.
 pub const RESOLVE_ERRORS: &[&str] = &["UndefinedAlias", "AliasCycle", "TooDeep", "NotAMapping"];
 
 impl AST {

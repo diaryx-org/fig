@@ -1,5 +1,3 @@
-//! Port of languages/toml/src/printer.zig.
-//!
 //! TOML printer: renders a fig AST as canonical TOML.
 //!
 //! This is a *canonical* serializer, not a format-preserving round-tripper — the
@@ -302,8 +300,8 @@ fn keyvalue(ast: &AST, id: NodeId) -> fig_kit::ast::KeyValue {
     ast.node(id).kind.as_keyvalue().expect("a mapping child is a keyvalue")
 }
 
-/// A mapping's first entry (`None` for an empty one, or for a node that is
-/// not a mapping, which Zig's union access would trap on).
+/// A mapping's first entry (`None` for an empty one, or for a node that is not
+/// a mapping).
 fn mapping_first(ast: &AST, id: NodeId) -> Option<NodeId> {
     match ast.node(id).kind {
         NodeKind::Mapping(first) => first,
@@ -311,7 +309,7 @@ fn mapping_first(ast: &AST, id: NodeId) -> Option<NodeId> {
     }
 }
 
-/// `std.mem.trim(u8, s, " \t")`.
+/// `s` without spaces and tabs at either end.
 fn trim_hs(s: &[u8]) -> &[u8] {
     let is_hs = |c: &u8| *c == b' ' || *c == b'\t';
     let start = s.iter().position(|c| !is_hs(c)).unwrap_or(s.len());
@@ -740,10 +738,10 @@ pub fn print(writer: &mut Vec<u8>, ast: &AST, options: &SerializeOptions) -> Res
 }
 
 /// Print the value as the editor takes it spliced after `key = ` — see
-/// `SerializeOptions::splice`. A value position holds only an inline
-/// value, so a table prints as an inline table (`{ a = 1 }`) and an array of
-/// tables as an inline array, never as the `[header]` sections a document
-/// gives them. A new `[section]` is `Editor.insertContainer`'s, not a value's.
+/// `SerializeOptions::splice`. A value position holds only an inline value, so
+/// a table prints as an inline table (`{ a = 1 }`) and an array of tables as
+/// an inline array, never as the `[header]` sections a document gives them. A
+/// new `[section]` is `Editor::insert_container`'s, not a value's.
 pub fn print_splice(writer: &mut Vec<u8>, ast: &AST, _options: &SerializeOptions) -> Result<()> {
     write_inline(writer, ast, ast.root)
 }

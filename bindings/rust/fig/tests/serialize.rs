@@ -12,10 +12,8 @@ fn map(pairs: Vec<(&str, Value)>) -> Value {
     Value::Map(pairs.into_iter().map(|(k, v)| (k.into(), v)).collect())
 }
 
-/// Emission now lives in fig's core printer, not the binding, so byte-for-byte
-/// parity with serde_yaml_ng is no longer the contract (core uses `|` block
-/// scalars and its own nested-sequence layout). The contract is round-trip
-/// fidelity, exercised here against fig's own dynamic `Value`:
+/// The contract is round-trip fidelity, not byte-for-byte parity with another
+/// YAML emitter, exercised here against fig's own dynamic `Value`:
 /// `fig_yaml::from_str(value.serialize()) == value`.
 #[test]
 fn generic_values_round_trip() {
@@ -125,8 +123,8 @@ fn typed_config_round_trips() {
     assert_eq!(cfg, back);
 }
 
-/// The whole point: `fig_yaml::from_str(fig_yaml::to_string(x)) == x`. Exercises both halves of the
-/// bookmatter::yaml seam together.
+/// The whole point: `fig_yaml::from_str(fig_yaml::to_string(x)) == x`, for the
+/// reader and the writer together.
 #[test]
 fn round_trips_through_fig() {
     #[derive(Serialize, Deserialize, PartialEq, Debug)]
@@ -376,9 +374,9 @@ fn yaml_width_controls_nested_flow_vs_block_and_zero_means_unset() {
 
 // The serde paths build the same canonical integer variant as everything else:
 // a value that fits in `i64` is `Int`, whichever unsigned Rust type it came
-// from, and whichever direction it crossed. Before this, a `u16` field and a
-// document's `3` produced values that were `!=` while all three of
-// `as_i64`/`as_u64`/`as_f64` read them identically.
+// from, and whichever direction it crossed. Otherwise a `u16` field and a
+// document's `3` would be `!=` while all three of `as_i64`/`as_u64`/`as_f64`
+// read them identically.
 #[test]
 fn unsigned_fields_serialize_to_the_canonical_integer_variant() {
     #[derive(Serialize, Deserialize, Debug, PartialEq)]

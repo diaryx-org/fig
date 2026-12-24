@@ -1,12 +1,10 @@
-//! Port of kit/src/grammar.zig.
-//!
 //! A format as a description: combinators over a `Scanner` that write the
 //! node table as they match, so the spans, the comment binding and the
 //! duplicate policy follow from the grammar.
 //!
-//! The JavaScript kit's `@diaryx/fig/kit/grammar` and the Zig kit's
-//! `grammar.zig`, in Rust: the same rules, the same messages, the same
-//! comment binding. A rule is a value implementing `Rule`:
+//! The JavaScript kit's `@diaryx/fig/kit/grammar`, in Rust: the same rules,
+//! the same messages, the same comment binding. A rule is a value
+//! implementing `Rule`:
 //!
 //! ```text
 //! type Out = T;
@@ -19,9 +17,8 @@
 //! rules that make nodes (`scalar`, `key`, `bare`, `quoted`, `entry`, `map`,
 //! `sequence`) write rows through a `RowWriter` and answer their ids;
 //! `Document` reads a whole input into a table, and `Parser` makes it a
-//! language's parser. Zig builds each rule as a type at compile time; here a
-//! rule is a struct, and an option that names a rule holds it boxed
-//! (`RuleExt::boxed`, `RuleExt::any`).
+//! language's parser. A rule is a struct, and an option that names a rule
+//! holds it boxed (`RuleExt::boxed`, `RuleExt::any`).
 //!
 //! Comments are bound as trivia is skipped: a comment on the same line as
 //! the last node completed is that node's trailing comment; any other waits,
@@ -51,8 +48,7 @@ use super::table::{self, Table};
 use crate::err;
 use crate::{Error, Result};
 
-/// How long a refusal's message may be: Zig formats it into a 256-byte
-/// buffer, and keeps that many bytes of it past the parse.
+/// How long a refusal's message may be, in bytes; the rest is cut.
 const MESSAGE_MAX: usize = 256;
 
 /// Why an input was refused, and where.
@@ -74,8 +70,8 @@ pub struct Binding {
     pub closing_line: bool,
 }
 
-/// A comment a `comment` rule matched. Zig's `text` is the slice itself;
-/// here it is the slice's span in the input (`Ctx::text`).
+/// A comment a `comment` rule matched: its text's span in the input
+/// (`Ctx::text`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Comment {
     pub span: Span,
@@ -134,7 +130,7 @@ impl<'s, 't> Ctx<'s, 't> {
     }
 
     /// Refuse the input with a message formatted by the caller, at `at`,
-    /// cut to the 256 bytes Zig's buffer holds.
+    /// cut to 256 bytes.
     pub fn fail_fmt(&mut self, at: usize, mut message: Vec<u8>) -> Error {
         message.truncate(MESSAGE_MAX);
         self.failure = Some(Failure { message, at });
@@ -876,7 +872,7 @@ pub struct QuotedOpts {
 }
 
 impl QuotedOpts {
-    /// Quoted by `open`, with Zig's defaults for the rest.
+    /// Quoted by `open`, with the defaults for the rest.
     pub const fn new(open: &'static [u8]) -> QuotedOpts {
         QuotedOpts {
             open,
@@ -1003,7 +999,7 @@ pub struct CommentOpts {
 }
 
 impl CommentOpts {
-    /// Opened by `open`, with Zig's defaults for the rest.
+    /// Opened by `open`, with the defaults for the rest.
     pub const fn new(open: &'static [u8]) -> CommentOpts {
         CommentOpts { open, close: None, trim: true, style: None, unclosed: None }
     }
@@ -1118,7 +1114,7 @@ pub struct EntryOpts {
 }
 
 impl EntryOpts {
-    /// An entry whose key is `key`, with Zig's defaults for the rest.
+    /// An entry whose key is `key`, with the defaults for the rest.
     pub fn new(key: BoxRule<NodeId>) -> EntryOpts {
         EntryOpts {
             prefix: None,
@@ -1211,7 +1207,7 @@ pub struct MapOpts {
 }
 
 impl MapOpts {
-    /// A mapping of `entry`, with Zig's defaults for the rest.
+    /// A mapping of `entry`, with the defaults for the rest.
     pub fn new(entry: BoxRule<NodeId>) -> MapOpts {
         MapOpts {
             open: None,
@@ -1299,7 +1295,7 @@ pub struct SequenceOpts {
 }
 
 impl SequenceOpts {
-    /// A sequence of `item`, with Zig's defaults for the rest.
+    /// A sequence of `item`, with the defaults for the rest.
     pub fn new(item: BoxRule<NodeId>) -> SequenceOpts {
         SequenceOpts {
             open: None,
@@ -1380,7 +1376,7 @@ pub struct DocOpts {
 }
 
 impl DocOpts {
-    /// A document whose root is `root`, with Zig's defaults for the rest.
+    /// A document whose root is `root`, with the defaults for the rest.
     pub fn new(root: BoxRule<NodeId>) -> DocOpts {
         DocOpts {
             root,
@@ -1403,8 +1399,8 @@ impl Document {
     }
 
     /// Write `input`'s rows into `t`, finished. On a refusal, `Refused` with
-    /// why in `*failure` (its message at most 256 bytes, as Zig keeps it).
-    /// For in-source texts, `input` is `t`'s own source.
+    /// why in `*failure` (its message at most 256 bytes). For in-source
+    /// texts, `input` is `t`'s own source.
     pub fn parse_into(&self, t: &mut Table, input: &[u8], failure: &mut Option<Failure>) -> Result<()> {
         let opts = &self.0;
         let mut cx = Ctx::init(t, input, opts.comments);
@@ -1436,14 +1432,13 @@ impl Document {
     }
 }
 
-/// A failure whose message outlives the context that wrote it: at most 256
-/// bytes of it.
+/// `f`, its message cut to 256 bytes.
 fn keep(mut f: Failure) -> Failure {
     f.message.truncate(MESSAGE_MAX);
     f
 }
 
-/// What a grammar parser reports of a refusal: its message (Zig's `code`,
+/// What a grammar parser reports of a refusal: its message (`code`,
 /// which `describe` reads as itself) and offset.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Diagnostic {
@@ -1457,10 +1452,8 @@ pub struct Report {
     pub diag: Option<Diagnostic>,
 }
 
-/// The parser of a language whose grammar is `doc` (Zig's
-/// `Parser(Doc, T)`; the dialect, which a grammar does not read, is not
-/// taken): what a `Language` implementation calls, with a refusal's message
-/// and offset in its report.
+/// The parser of a language whose grammar is `doc`: what a `Language`
+/// implementation calls, with a refusal's message and offset in its report.
 pub struct Parser {
     pub doc: Document,
 }
@@ -1490,8 +1483,7 @@ impl Parser {
         r
     }
 
-    /// `Language::parse_table` for this grammar, as `kit/contract.zig`'s
-    /// `parse` thunk runs a parser with a report: the rows into `out` (a
+    /// `Language::parse_table` for this grammar: the rows into `out` (a
     /// table over `input`; its source is what is scanned), and a refusal's
     /// diagnostic into `out.diagnostics` before the error is returned.
     pub fn parse_table(&self, out: &mut Table, report: &mut Report) -> Result<()> {

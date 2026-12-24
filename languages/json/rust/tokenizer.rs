@@ -1,5 +1,3 @@
-//! Port of languages/json/src/tokenizer.zig.
-//!
 //! JSON Tokenizer. Turns a `&[u8]` in JSON format into Tokens, one at a
 //! time (`next`, which the parser pulls and allocates nothing) or as a slice
 //! (`tokenize`).
@@ -56,12 +54,11 @@ impl TokenKind for Kind {
     }
 }
 
-/// The tokenizer's error names (Zig's `TokenizeError`), which the parser
-/// folds into its own `Error` set: `UnexpectedToken`, `MissingToken`,
-/// `OutOfMemory`, `UnexpectedSlash`, `MissingCloseBrace`,
-/// `MissingOpenQuote`, `MissingColon`, `MissingCloseBracket`,
-/// `LeadingZero`, `UnclosedString`, `UnexpectedEndOfInput`,
-/// `UnclosedComment`.
+/// The tokenizer's error names, which the parser folds into its own `Error`
+/// set: `UnexpectedToken`, `MissingToken`, `OutOfMemory`, `UnexpectedSlash`,
+/// `MissingCloseBrace`, `MissingOpenQuote`, `MissingColon`,
+/// `MissingCloseBracket`, `LeadingZero`, `UnclosedString`,
+/// `UnexpectedEndOfInput`, `UnclosedComment`.
 pub const TOKENIZE_ERRORS: &[&str] = &[
     "UnexpectedToken",
     "MissingToken",
@@ -527,8 +524,7 @@ impl<'a> Tokenizer<'a> {
     }
 }
 
-/// Zig's `std.ascii.isWhitespace`: space, `\t`, `\n`, `\r`, vertical tab,
-/// form feed.
+/// Space, `\t`, `\n`, `\r`, vertical tab, form feed.
 fn is_whitespace(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)
 }
@@ -558,7 +554,6 @@ mod tests {
     }
 
     fn test_tokenizer(input: &[u8], expected: &[Token]) {
-        // Zig's default `kind` is `.JSONC`.
         let mut tokenizer = Tokenizer::new(input, JsonFormat::JSONC);
         let tokens = tokenizer.tokenize().unwrap();
         assert_eq!(expected, &tokens[..]);

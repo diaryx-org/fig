@@ -1,8 +1,7 @@
 //! NestedText for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! printer and editing rules for the language, in pure Rust, registered with
+//! fig's core, which carries no language until a crate like this one registers
+//! it. Typed values go to and from it as they do with `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_nestedtext::from_str(input)?;
@@ -19,10 +18,6 @@
 //! crate is the language alone, on `fig-kit`: [`LANGUAGE`] and its modules,
 //! with no `fig` binding, for a program that registers it with `fig-core`
 //! itself, as fig's CLI does.
-//!
-//! # The language
-//!
-//! Port of languages/nestedtext/src/nestedtext.zig.
 
 pub mod tokenizer;
 pub mod parser;
@@ -37,7 +32,7 @@ use fig_kit::language::{
 use fig_kit::table::{self, Table};
 use fig_kit::Result;
 
-/// The NestedText dialects (Zig's `Type`).
+/// The NestedText dialects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Type {
     /// NestedText (https://nestedtext.org) — the one dialect this parser
@@ -56,7 +51,7 @@ impl Type {
     }
 }
 
-/// The NestedText language (Zig's `Language`).
+/// The NestedText language.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NestedText;
 
@@ -124,8 +119,7 @@ impl Language for NestedText {
     }
 
     /// Write `input`'s rows into `out`, the table fig hands a parse. On a
-    /// refusal the report's diagnostic goes into the table (the parse thunk
-    /// of `kit/contract.zig` for a parser with `parseWithReportInto`).
+    /// refusal the report's diagnostic goes into the table.
     fn parse_table(&self, _input: &[u8], dialect: Dialect, out: &mut Table) -> Result<()> {
         let mut report = parser::Report::default();
         let parsed = parser::parse_with_report_into(out, Self::ty(dialect), &mut report);

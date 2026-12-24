@@ -1,5 +1,5 @@
-//! Port of kit/src/json_string.zig: the shared JSON string encoder —
-//! double-quote and escape a byte slice using the JSON escape set.
+//! The shared JSON string encoder — double-quote and escape a byte slice
+//! using the JSON escape set.
 //!
 //! This is the single source of truth for the *encode* side, used by both the
 //! JSON printer and the canonical printer. The escape set here is the inverse
@@ -15,8 +15,7 @@ pub fn write_quoted(writer: &mut Vec<u8>, value: &[u8]) {
 }
 
 /// `write_quoted` between `quote`s: `"`, or the `'` JSON5 also takes, which
-/// escapes a `'` and lets a `"` through instead. Panics on any other `quote`
-/// (a compile error in Zig).
+/// escapes a `'` and lets a `"` through instead. Panics on any other `quote`.
 pub fn write_quoted_in(writer: &mut Vec<u8>, value: &[u8], quote: u8) {
     assert!(quote == b'"' || quote == b'\'', "write_quoted_in: quote must be '\"' or '\\''");
     writer.push(quote);
@@ -63,8 +62,7 @@ fn write_control_escape(writer: &mut Vec<u8>, char: u8) {
 }
 
 /// How long `write_quoted_in`'s answer can be: every byte a six-byte `\u00XX`,
-/// and the two quotes. From kit/src/rules.zig (`jsonStringRoom`,
-/// `FIG_KIT_JSON_STRING_ROOM`).
+/// and the two quotes. `fig.h`'s `FIG_KIT_JSON_STRING_ROOM`.
 pub fn json_string_room(len: usize) -> usize {
     len * 6 + 2
 }

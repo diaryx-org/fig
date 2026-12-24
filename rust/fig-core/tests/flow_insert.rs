@@ -300,6 +300,6 @@ fn an_item_inserted_before_a_commented_item_goes_above_the_comment() {
     );
     // A blank line parts the comment from the item, so it is not the item's.
     inserts_at(toml(), 1, "a = [\n  1,\n  # list note\n\n  2,\n]\n", "9", "a = [\n  1,\n  # list note\n\n  9,\n  2,\n]\n");
-    // With no comment, as before.
+    // With no comment, on a line of its own above the item.
     inserts_at(toml(), 1, "a = [\n  1,\n  2,\n]\n", "9", "a = [\n  1,\n  9,\n  2,\n]\n");
 }

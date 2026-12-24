@@ -27,7 +27,7 @@ export const Status = {
   NotFound: 5,
   /** The operation is not defined for these arguments, though each argument is
    *  individually valid — distinct from `InvalidArgument` (a malformed call).
-   *  Added in core 2.7.0; see `Editor.uncommentLeading`. */
+   *  See `Editor.uncommentLeading`. */
   UnsupportedOperation: 6,
   InternalError: 255,
 } as const;

@@ -1,5 +1,3 @@
-//! Port of languages/toml/src/tokenizer.zig.
-//!
 //! TOML tokenizer. Turns a TOML `&[u8]` into a list of Tokens.
 //!
 //! TOML is line-oriented and context-sensitive: the same bytes mean different
@@ -11,7 +9,7 @@
 //! Table headers (`[...]`/`[[...]]`), arrays, and inline tables emit their
 //! bracket/brace tokens and are assembled by the parser.
 //!
-//! Errors (`TokenizeError`): `UnexpectedCarriageReturn`, `UnclosedString`,
+//! Errors (`TOKENIZE_ERRORS`): `UnexpectedCarriageReturn`, `UnclosedString`,
 //! `BadKey`, `BadValue`, `BadControlChar`.
 
 use super::Type;

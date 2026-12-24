@@ -1,8 +1,7 @@
 // Differential parity: run the same `fig` command lines through two builds
-// of the CLI (the Zig reference and the Rust port) and score how often they
-// agree.
+// of the CLI (a reference and a candidate) and score how often they agree.
 //
-//   node rust/parity/cli-diff.mjs --reference <zig fig> --candidate <rust fig>
+//   node rust/parity/cli-diff.mjs --reference <fig> --candidate <fig>
 //        [--corpus <dir>]… [--max-per-dir N] [--failures out.json] [--only group]
 //
 // For every document in the corpora it runs a matrix of command lines in a

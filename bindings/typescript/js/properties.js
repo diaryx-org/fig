@@ -214,7 +214,7 @@ const language = {
     // the continuation before writing a line after one.
     line_continuation: 92,
   },
-  // The extension the Zig language claims: a file by that name reaches
+  // The extension the compiled language claims: a file by that name reaches
   // whichever of the two is registered.
   dialects: [{ name: "properties", extensions: ["properties"], splice: "raw", empty_doc_seed: "", prints: { holds: {}, typed_scalars: false, char_as: "number" } }],
   samples: ["a=1\nb: two\nc three\n"],

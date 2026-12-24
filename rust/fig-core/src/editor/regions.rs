@@ -1,28 +1,24 @@
-//! Port of src/editor/regions.zig.
-//!
 //! Derived regions: the physical extent of a SECTION node, and the
 //! multi-region machinery the whole-container ops run on it.
 //!
-//! A section format's logical container is not contiguous in the source.
-//! TOML assembles a table from scattered headers (`[a]` x=1 … `[other]` y=2 …
-//! `[a.b]` z=3); fig does the same with `>` marker runs and re-entered
+//! A section format's logical container is not contiguous in the source. TOML
+//! assembles a table from scattered headers (`[a]` x=1 … `[other]` y=2 …
+//! `[a.b]` z=3); figl does the same with `>` marker runs and re-entered
 //! headers; INI with a reopened `[section]`. In all three the AST has one node
 //! per logical container while its bytes are spread across the file, so a
 //! whole-container op cannot splice a single `[min,max)` range — it must
 //! gather the disjoint line-regions that belong to the container and rebuild
 //! the source once.
 //!
-//! `gather` below is that step made generic: the parser records each section
-//! node's HEADER LINES in `Document::regions_of` (the one fact spans cannot
-//! carry — see that field), and everything else about the extent falls out of
-//! the tree. A child that is itself a section recurses; any other child is one
-//! contiguous entry whose line comes from its span. No format is named, and no
-//! source is sniffed.
+//! `gather` below is that step: the parser records each section node's HEADER
+//! LINES in `Document::regions_of` (the one fact spans cannot carry — see that
+//! field), and everything else about the extent falls out of the tree. A child
+//! that is itself a section recurses; any other child is one contiguous entry
+//! whose line comes from its span. No format is named, and no source is
+//! sniffed.
 //!
-//! Downstream of the gather: coalescing regions, splicing them out,
-//! relocating them contiguously and reordering bundles of them.
-//! `docs/proposals/derived-regions.md` has the catalogue of what each format's
-//! ops needed and what became generic.
+//! Downstream of the gather: coalescing regions, splicing them out, relocating
+//! them contiguously and reordering bundles of them.
 //!
 //! The editor-taking functions take the `Editor` itself; each uses only its
 //! `source` and `replace_at_span`.
@@ -127,13 +123,12 @@ pub fn extent_end(parsed: &Document, source: &[u8], node: Node<'_>, comments: Co
 /// Sort `regions` by start and coalesce them into a disjoint, ascending set in
 /// place; returns the coalesced count (the caller uses `regions[..n]`).
 ///
-/// `merge_touching` decides whether two regions that meet exactly — one's `end`
-/// is the next's `start` — become one. Only TOML's rename needs false: it
-/// addresses each header region's own start to rewrite the segment inside it,
-/// which a merged region would hide. Every other caller is insensitive to the
-/// choice, because a zero-width gap between touching regions copies nothing.
+/// `merge_touching` decides whether two regions that meet exactly — one's
+/// `end` is the next's `start` — become one. False keeps each region's own
+/// start, for a caller that addresses it; a merged region hides it. A splice
+/// is insensitive to the choice, because a zero-width gap between touching
+/// regions copies nothing.
 pub fn normalize(regions: &mut [Region], merge_touching: bool) -> usize {
-    // Zig's `std.mem.sort` is a stable sort, as is this.
     regions.sort_by_key(|r| r.start);
     if regions.is_empty() {
         return 0;

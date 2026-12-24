@@ -1,7 +1,5 @@
-//! Port of languages/properties/src/parser.zig.
-//!
-//! The parser turns a `.properties`-formatted `&[u8]` into the node table
-//! fig hands it, a row per node (`RowWriter`, through `kit/flat_map.rs`).
+//! The parser turns a `.properties`-formatted `&[u8]` into the node table fig
+//! hands it, a row per node (`RowWriter`, through `fig_kit::flat_map`).
 //!
 //! Shape: a single flat root mapping, `key<sep>value` per entry — like
 //! dotenv, no sections/nesting; unlike dotenv, keys are NOT restricted to
@@ -15,8 +13,8 @@
 //! text.
 //!
 //! A repeated key silently keeps the LAST value at the FIRST-seen position
-//! (see `kit/flat_map.rs`'s `put_entry`, `Overwrite`) and raises a
-//! `duplicate_key` warning, exactly like INI/dotenv.
+//! (see `flat_map::put_entry`, `Overwrite`) and raises a `DuplicateKey`
+//! warning, exactly like INI/dotenv.
 
 use std::borrow::Cow;
 use std::sync::Arc;
@@ -34,11 +32,9 @@ use fig_kit::table::{self, Table};
 use fig_kit::unicode;
 use fig_kit::{Error, Result};
 
-/// `ParseError`: the names the parser itself raises. `DuplicateKey` is
-/// never actually raised — `parse_key_value` always calls
-/// `flat_map::put_entry` with `Overwrite`, which never returns it — but Zig's
-/// static error set includes it (the same function can be called with `Err`
-/// elsewhere).
+/// The names the parser itself raises. `DuplicateKey` is never actually
+/// raised: `parse_key_value` always calls `flat_map::put_entry` with
+/// `Overwrite`, which never returns it.
 pub const PARSE_ERRORS: &[&str] = &["InvalidUnicode", "InvalidUtf8", "DuplicateKey"];
 
 /// A long, teaching message for `code`.
@@ -437,9 +433,9 @@ fn append_unicode(out: &mut Vec<u8>, raw: &[u8], at: usize) -> Result<usize> {
     Ok(at + 4)
 }
 
-/// Zig's `std.fmt.parseInt(u21, buf, 16)`: an optional `+`/`-` sign, then
-/// hex digits with `_` allowed between them (not first or last). A negative
-/// is an overflow unless every digit is zero. `None` for every refusal.
+/// The hex number `buf` spells, up to 21 bits: an optional `+`/`-` sign, then
+/// hex digits with `_` allowed between them (not first or last). A negative is
+/// an overflow unless every digit is zero. `None` for every refusal.
 fn parse_hex_u21(buf: &[u8]) -> Option<u32> {
     let (digits, neg) = match buf.first()? {
         b'+' => (&buf[1..], false),
@@ -466,7 +462,7 @@ fn parse_hex_u21(buf: &[u8]) -> Option<u32> {
     Some(acc)
 }
 
-/// Zig's `std.mem.trim`: `s` without any of `set` at either end.
+/// `s` without any of `set` at either end.
 fn trim<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     let mut a = 0;
     let mut b = s.len();

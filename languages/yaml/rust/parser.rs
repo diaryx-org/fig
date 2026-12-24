@@ -1,5 +1,3 @@
-//! Port of languages/yaml/src/parser.zig.
-//!
 //! The parser turns YAML tokens into the node table fig hands it. It writes
 //! a row per node as it meets it (`RowWriter`) — a container when it opens,
 //! its children as they complete — with each node's tag, anchor, item
@@ -200,9 +198,9 @@ pub fn code_for(e: Error) -> Code {
     }
 }
 
-/// The teaching message for `code` — one sentence naming the fix, the same
-/// contract as the other languages' `describe` (DESIGN.md "every diagnostic
-/// names the fix").
+/// The teaching message for `code`: one sentence naming the fix, the same
+/// contract as the other languages' `describe` (languages/figl/DESIGN.md:
+/// every diagnostic names the fix).
 pub fn describe(code: Code) -> &'static str {
     match code {
         Code::UnexpectedToken => "YAML cannot fit this into the structure around it; check this line's indentation against the lines above, and for a missing `:` after a key or `- ` before an item",
@@ -1138,7 +1136,7 @@ impl<'s, 't> Parser<'s, 't> {
     /// Parses an explicit-key entry (`? key`). Records the key on the current
     /// mapping and marks it awaiting a `:` value indicator.
     fn parse_explicit_key(&mut self) -> Result<()> {
-        let marker = self.advance(); // explicit_key `?`
+        let marker = self.advance(); // `?`
         let mapping_id = self.ensure_container(ContainerKind::Mapping)?;
         self.close_pending_empty_value()?;
 
@@ -1312,7 +1310,7 @@ impl<'s, 't> Parser<'s, 't> {
         if self.pending_anchor.is_some() || self.pending_tag.is_some() {
             return Err(err!(UnexpectedToken));
         }
-        let token = self.advance(); // .alias, span covers `*name`
+        let token = self.advance(); // span covers `*name`
         let name = &token.source(self.source)[1..];
         self.add_node(NodeKind::Alias(name), token.span)
     }
@@ -1327,9 +1325,10 @@ impl<'s, 't> Parser<'s, 't> {
         }
     }
 
-    /// Parses a block scalar: a `block_header` token, the header line's newline,
-    /// then an optional `block_scalar` body token. Produces a single string node
-    /// spanning the whole construct, with folding/chomping applied.
+    /// Parses a block scalar: a `BlockHeader` token, the header line's
+    /// newline, then an optional `BlockScalar` body token. Produces a single
+    /// string node spanning the whole construct, with folding/chomping
+    /// applied.
     fn parse_block_scalar(&mut self) -> Result<NodeId> {
         let header = self.advance();
         let header_source = header.source(self.source);
@@ -1407,7 +1406,7 @@ impl<'s, 't> Parser<'s, 't> {
     }
 
     fn parse_flow_sequence(&mut self) -> Result<NodeId> {
-        let open = self.advance(); // flow_seq_start
+        let open = self.advance(); // `[`
         let seq_id = self.add_node(NodeKind::Sequence(None), open.span)?;
         let mut last: Option<NodeId> = None;
 
@@ -1437,7 +1436,7 @@ impl<'s, 't> Parser<'s, 't> {
             }
         }
 
-        let close = self.advance(); // flow_seq_end
+        let close = self.advance(); // `]`
         self.set_end(seq_id, close.span.end);
         Ok(seq_id)
     }
@@ -1506,7 +1505,7 @@ impl<'s, 't> Parser<'s, 't> {
     }
 
     fn parse_flow_mapping(&mut self) -> Result<NodeId> {
-        let open = self.advance(); // flow_map_start
+        let open = self.advance(); // `{`
         let map_id = self.add_node(NodeKind::Mapping(None), open.span)?;
         let mut last: Option<NodeId> = None;
 
@@ -1572,7 +1571,7 @@ impl<'s, 't> Parser<'s, 't> {
             }
         }
 
-        let close = self.advance(); // flow_map_end
+        let close = self.advance(); // `}`
         self.set_end(map_id, close.span.end);
         Ok(map_id)
     }
@@ -2603,7 +2602,7 @@ fn is_base64(s: &[u8]) -> bool {
     s[i..].iter().all(|&c| c == b'=')
 }
 
-/// Zig's `std.ascii.isWhitespace`: space, `\t`, `\n`, `\r`, `\x0b`, `\x0c`.
+/// Space, `\t`, `\n`, `\r`, `\x0b`, `\x0c`.
 fn is_ascii_whitespace(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)
 }
@@ -2767,8 +2766,8 @@ fn fold_flow_break(out: &mut Vec<u8>, inner: &[u8], at: usize) -> usize {
     i
 }
 
-/// Zig's `std.fmt.parseInt(u21, s, 16)`, as an escape reads its hex digits:
-/// an optional sign, `_` between digits, and a value that fits 21 bits.
+/// An escape's hex digits, read loosely: an optional sign, `_` between digits,
+/// and a value that fits 21 bits.
 fn parse_hex_escape(source: &[u8], start: usize, digits: usize) -> Result<u32> {
     if start + digits > source.len() {
         return Err(err!(UnclosedString));
@@ -3922,8 +3921,8 @@ mod tests {
         for (src, path, want) in cases {
             assert_eq!(want.as_bytes(), s(&p(src), path), "{src:?}");
         }
-        // A `? ` line under an explicit key is part of the key; the dash at the
-        // item column is the next item, as before.
+        // A `? ` line under an explicit key is part of the key; the dash at
+        // the item column is the next item.
         expect_shape("? a\n  - b\n: c\n", "{ S S }");
         expect_shape("- ? a\n    - b\n", "[ { S S } ]");
         expect_shape("? - a\n    - b\n", "{ [ S ] S }");

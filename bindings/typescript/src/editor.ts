@@ -17,7 +17,7 @@ const encoder = new TextEncoder();
 const REGISTRY = handleRegistry((handle) => fig.fig_editor_destroy(handle));
 
 // Editor edits are rendered in the document's own format before splicing (a
-// `Value` string becomes `"x"` for TOML/JSON but a bare `x` for YAML); the Zig
+// `Value` string becomes `"x"` for TOML/JSON but a bare `x` for YAML); the core
 // editor then re-frames that text into the document's actual context.
 //
 // Each entry is a thunk rather than a direct `fig.fig_editor_*` reference: a

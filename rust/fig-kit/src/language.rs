@@ -1,35 +1,24 @@
-//! Port of kit/src/contract.zig + src/contract/language.zig (the Language trait).
+//! The `Language` trait: what a language is to fig.
 //!
-//! In Zig a language is a module whose `Language` struct declares `Type`
-//! (its dialect enum), `default_type`, `parse`/`parseTable`,
-//! `print`/`printNode`, `name`, `extensions`, `caps`, `samples`,
-//! `dialects`, `syntax(t)`, and — optionally — the fragment renderers the
-//! editor dispatches on with `@hasDecl` (`src/editor.zig`'s `hasRenderer`).
-//! `src/contract/language.zig`'s `validate` holds a module to that at
-//! comptime; `kit/contract.zig` turns a module into the C vtable a runtime
-//! registry (`src/contract/runtime.zig`) calls through.
+//! The registry is runtime, so a language is a value implementing the
+//! object-safe trait `Language` (`&dyn Language` is how the editor, the
+//! serializer and the registry hold one):
 //!
-//! In Rust the registry is runtime, so a language is a value implementing
-//! the object-safe trait `Language` (`&dyn Language` is how the editor, the
-//! serializer and the registry hold one). The trait is the union of the
-//! module declarations and the vtable:
-//!
-//! - a dialect is a `Dialect` (`u8`), the ordinal of Zig's per-language
-//!   `Type` enum (JSON: 0 `JSON`, 1 `JSONC`, 2 `JSON5`); a language maps it
-//!   to its own enum internally;
-//! - `parse_table` is the vtable's `parse` thunk: rows and diagnostics
-//!   written into a table; `parse` / `parse_with_report` adopt it;
-//! - `print` is the vtable's `print` thunk (`contract.zig`'s `printWith`
-//!   dispatch: the splice printer, the fragment printer or the document
-//!   printer of the dialect), and `print_node` Zig's `printNode`;
+//! - a dialect is a `Dialect` (`u8`), the ordinal of the language's own
+//!   dialect enum (JSON: 0 `JSON`, 1 `JSONC`, 2 `JSON5`), which the language
+//!   maps it to internally;
+//! - `parse_table` writes rows and diagnostics into a table; `parse` /
+//!   `parse_with_report` adopt it;
+//! - `print` picks the splice printer, the fragment printer or the document
+//!   printer of the dialect, and `print_node` prints a subtree;
 //! - each renderer is a method whose default returns `None`, meaning "this
-//!   language has none" (the `@hasDecl` that fails); a language that has
-//!   one returns `Some` for EVERY request.
+//!   language has none"; a language that has one returns `Some` for EVERY
+//!   request.
 //!
 //! Everything a language says about itself (`name`, `extensions`,
 //! `dialects`, `samples`, `Syntax`'s strings) is `'static`: a compiled
 //! language's are constants, and a runtime language leaks its own at
-//! registration, which in Zig lives as long as the process.
+//! registration.
 
 use std::sync::Arc;
 
@@ -45,9 +34,7 @@ pub use super::manifest::{
     PrintsComments, RenderRequest, Renderer, SectionHeader, SpecName, SpliceStyle, StreamDocument, Syntax,
 };
 
-/// One diagnostic a parse left, its texts copied out of the table: what
-/// Zig's runtime `Language.Parser` collects into its `errors` and
-/// `warnings` sinks (`parse_diagnostic.Rendered`'s fields).
+/// One diagnostic a parse left, its texts copied out of the table.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParseDiagnostic {
     pub offset: usize,
@@ -68,8 +55,7 @@ pub struct ParseReport {
 }
 
 impl ParseReport {
-    /// The table's diagnostics, into the report (Zig's runtime
-    /// `collectDiagnostics`).
+    /// The table's diagnostics, into the report.
     pub fn collect(&mut self, t: &Table) {
         for d in &t.diagnostics {
             let rec = ParseDiagnostic {
@@ -87,8 +73,7 @@ impl ParseReport {
     }
 }
 
-/// Append a diagnostic to `out`, as `kit/contract.zig`'s `addDiagnostic`
-/// does for a parser's report: `severity` is `table::DIAGNOSTIC_*`, `end`
+/// Append a diagnostic to `out`: `severity` is `table::DIAGNOSTIC_*`, `end`
 /// `None` for a point.
 pub fn add_diagnostic(out: &mut Table, severity: u8, offset: usize, end: Option<usize>, message: &[u8], label: &[u8]) -> Result<()> {
     let message = out.add_string(message)?;
@@ -106,9 +91,9 @@ pub fn add_diagnostic(out: &mut Table, severity: u8, offset: usize, end: Option<
 thread_local! {
     /// The message and byte offset a refusing parser states apart from its
     /// diagnostics: what a runtime language's `parse` writes into the C
-    /// `ErrorInfo` (`setErr`), as the helper wire does for a helper's
-    /// refusal. Thread-local: the parse that sets it and the registry's
-    /// `Parser` that reads it run on one thread.
+    /// `ErrorInfo`, as the helper wire does for a helper's refusal.
+    /// Thread-local: the parse that sets it and the registry's `Parser` that
+    /// reads it run on one thread.
     static PARSE_ERROR: std::cell::RefCell<Option<(Vec<u8>, usize)>> = const { std::cell::RefCell::new(None) };
 }
 
@@ -125,47 +110,43 @@ pub fn take_parse_error() -> Option<(Vec<u8>, usize)> {
     PARSE_ERROR.with(|e| e.borrow_mut().take())
 }
 
-/// A language: what a Zig `Language` module declares, as a trait object the
-/// registry holds. See the module doc.
+/// A language, as the trait object the registry holds. See the module doc.
 pub trait Language: Send + Sync + std::panic::RefUnwindSafe {
     // ── Identity ────────────────────────────────────────────────────────────
 
-    /// Zig `Language.name`: the language's name, which its default dialect
-    /// row is named after (`"json"`, `"yaml"`, `"figl"`).
+    /// The language's name, which its default dialect row is named after
+    /// (`"json"`, `"yaml"`, `"figl"`).
     fn name(&self) -> &str;
 
-    /// Zig `Language.extensions`: the file extensions, without the dot. An
-    /// extension named after a dialect row belongs to that dialect, every
-    /// other to the first (`kit/contract.zig`'s `extensionsOf`).
+    /// The file extensions, without the dot. An extension named after a
+    /// dialect row belongs to that dialect, every other to the first.
     fn extensions(&self) -> &[&'static str];
 
     /// The extensions of dialect row `row` (an index into `dialects()`), for
     /// a language that states them per row, as a runtime language's C record
-    /// does (`DialectDesc.extensions`). `None`, the default, hands out
-    /// `extensions()` by name: an extension named after a dialect row belongs
-    /// to that row, every other to the first.
+    /// does. `None`, the default, hands out `extensions()` by name: an
+    /// extension named after a dialect row belongs to that row, every other
+    /// to the first.
     fn dialect_extensions(&self, row: usize) -> Option<Vec<&'static str>> {
         let _ = row;
         None
     }
 
-    /// Zig `Language.caps`.
+    /// What fig can do with the format.
     fn caps(&self) -> Caps;
 
-    /// Zig `Language.dialects`: the language's rows of the format registry,
-    /// at least one, exactly one of which selects `default_dialect` and is
-    /// named `name()`.
+    /// The language's rows of the format registry, at least one, exactly one
+    /// of which selects `default_dialect` and is named `name()`.
     fn dialects(&self) -> &[DialectInfo];
 
-    /// Zig `Language.default_type`, as an ordinal. 0 for every language in
-    /// tree.
+    /// The ordinal of the language's default dialect. 0 for every language in
+    /// tree but TOML.
     fn default_dialect(&self) -> Dialect {
         0
     }
 
-    /// How many values Zig's `Type` enum has: every `Dialect` below it is
-    /// one (`std.meta.tags(Lang.Type)`). By default, one past the largest
-    /// dialect any row or `--spec` selects.
+    /// How many dialects the language has: every `Dialect` below it is one.
+    /// By default, one past the largest dialect any row or `--spec` selects.
     fn type_count(&self) -> usize {
         let mut max = self.default_dialect();
         for d in self.dialects() {
@@ -177,58 +158,53 @@ pub trait Language: Send + Sync + std::panic::RefUnwindSafe {
         max as usize + 1
     }
 
-    /// Zig `Language.samples`: a few small documents in the format's own
-    /// grammar that the contract harness parses, prints, reparses and edits
-    /// to check what the engine assumes of every format.
+    /// A few small documents in the format's own grammar that the contract
+    /// harness parses, prints, reparses and edits to check what the engine
+    /// assumes of every format.
     fn samples(&self) -> &[&'static [u8]] {
         &[]
     }
 
-    /// Zig `Language.syntax(t)`: how the generic splice engine writes this
-    /// format in `dialect`. Required of an editable language; the default is
-    /// the runtime registry's answer for a read-only one (no comments, no
-    /// separator, no seed), which nothing should ask.
+    /// How the generic splice engine writes this format in `dialect`.
+    /// Required of an editable language; the default is the runtime
+    /// registry's answer for a read-only one (no comments, no separator, no
+    /// seed), which nothing should ask.
     fn syntax(&self, dialect: Dialect) -> Syntax {
         let _ = dialect;
         Syntax::new(Comments::NONE, None, None)
     }
 
-    /// Zig `Language.runtime`: this language's dialect table is not a
-    /// compile-time fact (a registry of runtime formats), so the editor's two
-    /// gates that read every dialect's `syntax` (may it have sections, may it
-    /// spell a header) answer "ask the entry".
+    /// Whether this language's dialect table is not a compile-time fact (a
+    /// registry of runtime formats), so that the editor's gates that read
+    /// every dialect's `syntax` (may it have sections, may it spell a header)
+    /// answer "ask the entry".
     fn is_runtime(&self) -> bool {
         false
     }
 
     // ── Parsing ─────────────────────────────────────────────────────────────
 
-    /// Zig `Language.parseTable`, as `kit/contract.zig`'s `parse` thunk
-    /// calls it: write `input`'s rows into `out`, a table over `input`
+    /// Write `input`'s rows into `out`, a table over `input`
     /// (`Table::init(input)`). Slice `out.source_arc()` — the same bytes — so
     /// that in-source texts stay in the source (`Table::text`).
     ///
     /// A parser with a report says why it refused, where, and what it would
     /// warn about on input it reads: on a refusal it appends each error it
     /// found (`add_diagnostic`, `table::DIAGNOSTIC_ERROR`; every one, for a
-    /// parser that recovers past errors, as Zig's `parseCollectingInto`) and
-    /// returns its Zig error name; on success it appends its warnings. A
-    /// parser need not finish the table on a refusal.
+    /// parser that recovers past errors) and returns its error; on success it
+    /// appends its warnings. A parser need not finish the table on a refusal.
     fn parse_table(&self, input: &[u8], dialect: Dialect, out: &mut Table) -> Result<()>;
 
-    /// Zig `Language.parse`: the document fig would adopt from a parse of
-    /// `input` in `dialect`, its `merge_key` the dialect's
-    /// `Syntax::merge_key` for an editable language (YAML's `<<`). Fails
-    /// with the parser's own error name, or the table's (`MalformedTable`,
-    /// `UnknownKind`) when it wrote a malformed one.
+    /// The document fig would adopt from a parse of `input` in `dialect`, its
+    /// `merge_key` the dialect's `Syntax::merge_key` for an editable language
+    /// (YAML's `<<`). Fails with the parser's own error name, or the table's
+    /// (`MalformedTable`, `UnknownKind`) when it wrote a malformed one.
     fn parse(&self, input: &[u8], dialect: Dialect) -> Result<Document> {
         self.parse_with_report(input, dialect, &mut ParseReport::default())
     }
 
     /// `parse`, with the diagnostics the parse left — the errors of a failed
-    /// one and the warnings of a clean one — in `report` (Zig's runtime
-    /// `Language.Parser` with its `errors` and `warnings` sinks, and the
-    /// compiled parsers' `parseWithReport`).
+    /// one and the warnings of a clean one — in `report`.
     fn parse_with_report(&self, input: &[u8], dialect: Dialect, report: &mut ParseReport) -> Result<Document> {
         let source: Arc<[u8]> = Arc::from(input);
         let mut t = Table::init(source.clone());
@@ -242,11 +218,9 @@ pub trait Language: Send + Sync + std::panic::RefUnwindSafe {
         Ok(doc)
     }
 
-    /// Zig `Language.splitStream`: the documents of a multi-document stream
-    /// (YAML's `---`/`...`), each one's byte range for a parse of its own;
-    /// `None` for a language without streams (the runtime registry's
-    /// `UnsupportedOperation`). A language that has one returns `Some` for
-    /// every input.
+    /// The documents of a multi-document stream (YAML's `---`/`...`), each
+    /// one's byte range for a parse of its own; `None` for a language without
+    /// streams. A language that has one returns `Some` for every input.
     fn split_stream(&self, input: &[u8], dialect: Dialect) -> Option<Result<Vec<StreamDocument>>> {
         let _ = (input, dialect);
         None
@@ -260,26 +234,22 @@ pub trait Language: Send + Sync + std::panic::RefUnwindSafe {
 
     // ── Printing ────────────────────────────────────────────────────────────
 
-    /// Zig `Language.print` as `kit/contract.zig`'s `print` thunk reaches it
-    /// (`printWith`): write `ast` from its root in `dialect` into `out` — the
-    /// dialect's splice printer (`printSplice`) when `options.splice` and the
-    /// language has one; else, when the dialect names a fragment printer
-    /// (`DialectInfo::print_fragment_name`), that one for a splice, a `flow`
-    /// fragment or a root that is not a container; else the dialect's
-    /// document printer. Core strips comments before calling when
-    /// `options.strip_comments` is set (`serialize`'s comment view), as it
-    /// does for a compiled printer. Fails with a `SerializeError` name
-    /// (`ast::SERIALIZE_ERRORS`). Required when `caps().serialize`; the
-    /// default refuses with `FormatDisabled`.
+    /// Write `ast` from its root in `dialect` into `out`: the dialect's splice
+    /// printer when `options.splice` and the language has one; else, where the
+    /// dialect has a fragment printer of its own (figl), that one for a
+    /// splice, a `flow` fragment or a root that is not a container; else the
+    /// dialect's document printer. Core strips comments before calling when
+    /// `options.strip_comments` is set (`serialize`'s comment view). Fails
+    /// with one of `ast::SERIALIZE_ERRORS`. Required when `caps().serialize`;
+    /// the default refuses with `FormatDisabled`.
     fn print(&self, dialect: Dialect, ast: &AST, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         let _ = (dialect, ast, options, out);
         Err(err!(FormatDisabled))
     }
 
-    /// Zig `Language.printNode`: the subtree at `node` as the whole
-    /// document. By default, as the runtime registry prints one
-    /// (`printNodeWith`): the subtree's table (`convert::document_to_table`,
-    /// stripped of comments when asked), read back and handed to `print`.
+    /// The subtree at `node` as the whole document. By default, the subtree's
+    /// table (`convert::document_to_table`, stripped of comments when asked),
+    /// read back and handed to `print`.
     fn print_node(&self, dialect: Dialect, ast: &AST, node: NodeId, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         let mut t = convert::document_to_table(ast, node)?;
         if options.strip_comments {
@@ -292,70 +262,68 @@ pub trait Language: Send + Sync + std::panic::RefUnwindSafe {
     // ── Renderers ───────────────────────────────────────────────────────────
     //
     // Each is a pure function from the dialect and a `RenderRequest` to a
-    // fragment the engine splices under the reparse net, appended to `out`
-    // (Zig: `renderX(t, allocator, out, request) !void`). None receives the
-    // editor or performs a splice; the engine calls one at most once per
-    // edit. The default `None` is a language without that renderer; one that
-    // has it returns `Some` for every request. See `src/editor.zig`'s
-    // `renderedValue`, `writeEntry`, `writeItem`, `writeTail` and
-    // `replaceKeyAtPath`, and `docs/proposals/runtime-languages.md` §4.4.
+    // fragment the engine splices under the reparse net, appended to `out`.
+    // None receives the editor or performs a splice; the engine calls one at
+    // most once per edit. The default `None` is a language without that
+    // renderer; one that has it returns `Some` for every request. See the
+    // editor's `rendered_value`, `write_entry`, `write_item`, `write_tail`
+    // and `replace_key_at_path`, and `docs/proposals/runtime-languages.md`
+    // §4.4.
 
-    /// Zig `renderValue`: a value spelled in place (plist's typed element),
-    /// given what fig's bare-literal rules make of the text (`r.literal`).
+    /// A value spelled in place (plist's typed element), given what fig's
+    /// bare-literal rules make of the text (`r.literal`).
     fn render_value(&self, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         let _ = (dialect, out, r);
         None
     }
 
-    /// Zig `renderEntry`: a block-mapping entry past its line's indent
-    /// (plist's two-line pair, NestedText's `key:` and `>`-block), for a
-    /// format whose entry is not `key`, `kv_sep`, value on one line. No
-    /// trailing newline.
+    /// A block-mapping entry past its line's indent (plist's two-line pair,
+    /// NestedText's `key:` and `>`-block), for a format whose entry is not
+    /// `key`, `kv_sep`, value on one line. No trailing newline.
     fn render_entry(&self, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         let _ = (dialect, out, r);
         None
     }
 
-    /// Zig `renderItem`: a block-sequence item past its line's indent, for a
-    /// format whose item is not marker-then-value. No trailing newline.
+    /// A block-sequence item past its line's indent, for a format whose item
+    /// is not marker-then-value. No trailing newline.
     fn render_item(&self, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         let _ = (dialect, out, r);
         None
     }
 
-    /// Zig `renderTail`: what follows a key on its entry — the separator and
-    /// the value inline, or the value re-framed as a block on the following
-    /// lines. `r.key` is empty for the document root. No trailing newline.
+    /// What follows a key on its entry — the separator and the value inline,
+    /// or the value re-framed as a block on the following lines. `r.key` is
+    /// empty for the document root. No trailing newline.
     fn render_tail(&self, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         let _ = (dialect, out, r);
         None
     }
 
-    /// Zig `renderKey`: a renamed key (`r.key`) in the form the old one
-    /// (`r.old_key`, as the source spells it) allows.
+    /// A renamed key (`r.key`) in the form the old one (`r.old_key`, as the
+    /// source spells it) allows.
     fn render_key(&self, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         let _ = (dialect, out, r);
         None
     }
 
-    /// Zig `renderKeyName`: a key's NAME (`r.key`) as the language writes a
-    /// key (JSON quotes it, ZON writes `.name`); without it a name is
-    /// written as it stands.
+    /// A key's NAME (`r.key`) as the language writes a key (JSON quotes it,
+    /// ZON writes `.name`); without it a name is written as it stands.
     fn render_key_name(&self, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         let _ = (dialect, out, r);
         None
     }
 
-    /// Zig `renderString`: a string (`r.value`, decoded) that replaces a
-    /// string (`r.old_value`, as spelled) in the old one's quote style;
-    /// nothing written where that style is the printer's own or cannot hold
-    /// the new value, and the engine then splices what the caller rendered.
+    /// A string (`r.value`, decoded) that replaces a string (`r.old_value`,
+    /// as spelled) in the old one's quote style; nothing written where that
+    /// style is the printer's own or cannot hold the new value, and the
+    /// engine then splices what the caller rendered.
     fn render_string(&self, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         let _ = (dialect, out, r);
         None
     }
 
-    /// The renderer `which`, dispatched (the runtime registry's `render`).
+    /// The renderer `which`, dispatched.
     fn render(&self, which: Renderer, dialect: Dialect, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Option<Result<()>> {
         match which {
             Renderer::Value => self.render_value(dialect, out, r),
@@ -368,20 +336,17 @@ pub trait Language: Send + Sync + std::panic::RefUnwindSafe {
         }
     }
 
-    /// The editor's `hasRenderer`: whether this language renders `which` in
-    /// `dialect` (Zig: `@hasDecl`, or a runtime language's own
-    /// `hasRenderer`). By default the renderer is asked an empty request and
-    /// answers by being there; a language whose renderers are costly to call
-    /// overrides this.
+    /// Whether this language renders `which` in `dialect`. By default the
+    /// renderer is asked an empty request and answers by being there; a
+    /// language whose renderers are costly to call overrides this.
     fn has_renderer(&self, dialect: Dialect, which: Renderer) -> bool {
         self.render(which, dialect, &mut Vec::new(), &RenderRequest::default()).is_some()
     }
 }
 
-/// The enforcement point for the `Language` contract (Zig's comptime
-/// `validate`, run here at registration): every coherence rule between the
-/// declarations that survives the move from a module to a trait. The `Err`
-/// is the message Zig's `@compileError` gave.
+/// The enforcement point for the `Language` contract, run at registration:
+/// every coherence rule between a language's declarations. The `Err` is a
+/// message for the language's author.
 pub fn validate(l: &dyn Language) -> core::result::Result<(), String> {
     let name = l.name();
     let dialects = l.dialects();

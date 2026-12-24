@@ -1,5 +1,3 @@
-//! Port of languages/yaml/src/printer.zig.
-//!
 //! Prints a document in YAML block style. A short collection value inlines as
 //! flow (`[a, b]`, `{ k: v }`) when the whole line fits `opts.width` and the
 //! collection carries no comments; otherwise it stays block.
@@ -704,10 +702,11 @@ fn resolves_to_non_string(s: &[u8]) -> bool {
     looks_numeric(s)
 }
 
-/// Whether `s` would parse as a YAML number. Zig's float parser also accepts
-/// bare `inf`/`nan`, which the core schema does not, so those are excluded.
+/// Whether `s` spells a number, taken more widely than the core schema does
+/// (`1_0`, `0x1p3`). Bare `inf`/`nan` are excluded: the schema reads them as
+/// strings.
 fn looks_numeric(s: &[u8]) -> bool {
-    // Both parsers read a sign, a digit or (a float) a `.` first.
+    // Every number starts with a sign, a digit or (a float) a `.`.
     if s.is_empty() || !(s[0].is_ascii_digit() || s[0] == b'+' || s[0] == b'-' || s[0] == b'.') {
         return false;
     }
@@ -717,8 +716,8 @@ fn looks_numeric(s: &[u8]) -> bool {
     zig_parse_int_ok(s, true) || zig_parse_int_ok(s, false) || zig_parse_float_ok(s)
 }
 
-/// Whether Zig's `std.fmt.parseInt(i64 or u64, s, 10)` reads `s`: an optional
-/// sign, then digits with `_` anywhere but first or last, in range.
+/// Whether `s` is an integer that fits an `i64` (`signed`) or a `u64`: an
+/// optional sign, then digits with `_` anywhere but first or last.
 fn zig_parse_int_ok(s: &[u8], signed: bool) -> bool {
     if s.is_empty() {
         return false;
@@ -752,8 +751,9 @@ fn zig_parse_int_ok(s: &[u8], signed: bool) -> bool {
     }
 }
 
-/// Whether Zig's `std.fmt.parseFloat(f64, s)` reads `s` (its syntax; every
-/// spelling it reads converts).
+/// Whether `s` is a float: an optional sign, then decimal or `0x` hex digits
+/// with an optional `.` and exponent, `_` only between digits; or `inf`,
+/// `infinity` or `nan` in any case.
 fn zig_parse_float_ok(s: &[u8]) -> bool {
     if s.is_empty() {
         return false;
@@ -788,7 +788,7 @@ fn float_number_ok(s: &[u8]) -> bool {
     let mut off = 0usize;
     let mut underscores = 0usize;
     let mut n_digits = 0usize;
-    // Digits (and `_`) as `scanDigit` reads them.
+    // Skips a run of digits and `_`, and counts the digits.
     let scan = |off: &mut usize, underscores: &mut usize, base_digit: &dyn Fn(u8) -> bool| -> usize {
         let mut n = 0;
         while *off < rest.len() {
@@ -832,7 +832,7 @@ fn float_number_ok(s: &[u8]) -> bool {
     true
 }
 
-/// Zig's `parse_float.validUnderscores`.
+/// Whether every `_` in `s` sits between two digits.
 fn valid_underscores(s: &[u8], base: u32) -> bool {
     let is_digit = |c: u8| (c as char).is_digit(base);
     let mut i = 0usize;
@@ -1030,7 +1030,7 @@ mod tests {
     use crate::{parser, Type};
     use std::borrow::Cow;
 
-    /// `src` as fig adopts it from the compiled YAML parser.
+    /// `src` parsed as YAML 1.2.2.
     fn test_doc(src: &[u8]) -> Document {
         parser::parse(src, Type::V1_2_2).unwrap()
     }
@@ -1309,7 +1309,7 @@ mod tests {
 
     #[test]
     fn zig_float_and_int_syntax() {
-        // What Zig's `parseInt`/`parseFloat` read, which `looks_numeric` mirrors.
+        // The spellings `looks_numeric` takes for a number, and near misses.
         for s in ["1", "-1", "+1", "1_0", "1__0", "1.5", ".5", "5.", "1e3", "1E+3", "1_0.5", "0x1F", "0x1.8p1", "1e1_0", "99999999999999999999999", "-0x10", "0X1f", "1_000.000_1"] {
             assert!(looks_numeric(s.as_bytes()), "{s}");
         }

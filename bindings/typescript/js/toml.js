@@ -2,8 +2,8 @@
 // the default dialect.
 //
 // What is held to the compiled format is the *table*, not the parser's
-// shape. `cargo test --test twins toml` parses every fixture under
-// `tests/fixtures/toml/` through this module and compares the node table
+// shape. `test/twins.test.ts` parses every fixture under
+// `test/fixtures/toml/` through this module and compares the node table
 // it builds — every row, kind, `ext_kind`, text, span, comment, region and
 // mention — against the `*.table.json` beside it, which is what `fig lang
 // table -i toml` printed; it then prints those tables back and requires
@@ -724,7 +724,8 @@ function basicString(s) {
 // Whether `s` can be a literal string: no control character but a tab, and,
 // outside a multi-line one, no line break or `'` either. A multi-line one
 // also refuses `'''`, which would close it, and a closing `'`, which would
-// read as part of the delimiter. The Zig printer's `literalHolds`.
+// read as part of the delimiter. The compiled printer's
+// `literal_holds`.
 function literalHolds(s, multiline) {
   // eslint-disable-next-line no-control-regex
   if ((multiline ? /[\x00-\x08\x0b-\x1f\x7f]/ : /[\x00-\x08\x0a-\x1f\x7f']/).test(s)) return false;
@@ -749,7 +750,7 @@ function multilineBasicString(s, newlineFirst) {
 }
 
 // A string replacing a string, in the old one's style where that style can
-// hold it, as the Zig language's `renderString` writes it: `'…'` and
+// hold it, as the compiled language's `render_string` writes it: `'…'` and
 // `'''…'''` within their rules, `"""…"""` always. Empty for a basic `"…"`,
 // the printer's own. A multi-line string keeps a line break after its opener.
 function renderString(value, old) {
@@ -960,7 +961,7 @@ const language = {
     section_noun: "table",
     section_header: { open: "[", close: "]", seq_open: "[[", seq_close: "]]" },
   },
-  // The extension the Zig language claims: a file by that name reaches
+  // The extension the compiled language claims: a file by that name reaches
   // whichever of the two is registered.
   dialects: [
     {

@@ -1,5 +1,3 @@
-//! Port of src/cli/value_arg.zig.
-//!
 //! A value argument — `set`'s value and `--seq` items, `insert`'s value,
 //! `replace`'s replacement — read once as a figl value and rendered into whatever
 //! format it lands in, the way a binding's `Value` is (CLI 5 §1). The format
@@ -28,9 +26,8 @@
 //! one line for JSON, and for any format when the site is inside a flow
 //! collection (`Layout::Flow`).
 //!
-//! With no language for figl registered (the Rust port before figl lands),
-//! every `Fig` argument is read as a string, as Zig's build without figl
-//! does.
+//! With no language for figl registered, every `Fig` argument is read as a
+//! string.
 
 use fig_core::diagnostics::{self, Dropped};
 use fig_core::kit::ast::{Builder, PathSegment, SerializeOptions, AST};

@@ -1,5 +1,3 @@
-//! Port of kit/src/convert.zig.
-//!
 //! The node table and `Document`, each made from the other: the table a
 //! language's parse fills becomes a `Document` (`table_to_document`, which
 //! adopts it), a print's table is read (`view_to_document`), and a
@@ -16,7 +14,8 @@ use crate::Result;
 
 pub use super::ast::Spans;
 
-/// `TableError`: `UnknownKind`, `MalformedTable`, `OutOfMemory`.
+/// What reading a table fails with: `UnknownKind`, `MalformedTable`,
+/// `OutOfMemory`.
 pub use super::ast::TABLE_ERRORS;
 
 /// A `Document` over `source` from a parse's table, which is checked and
@@ -37,8 +36,7 @@ pub fn view_to_document(source: Arc<[u8]>, v: &table::View<'_>) -> Result<Docume
 /// The table a `print` receives: `ast` from `root` in pre-order, every text
 /// in the table's buffer, spans none, the child links filled. The document's
 /// tag directives ride along only when `root` is the document's own root: a
-/// fragment printed for a splice has no directives prefix, as a compiled
-/// printer's `printNode` writes none.
+/// fragment printed for a splice has no directives prefix.
 pub fn document_to_table(ast: &AST, root: NodeId) -> Result<Table> {
     let mut t = Table::default();
     write(&mut t, ast, None, root)?;

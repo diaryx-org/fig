@@ -1,9 +1,9 @@
-//! Parse each file with the Rust ZON, plist or NestedText language and print
-//! its reprint (parse, then `print` in the same dialect with default
+//! Parse each file with the ZON, plist or NestedText language and print its
+//! reprint (parse, then `print` in the same dialect with default
 //! `SerializeOptions`), or the parse error — what `fig fmt --dry-run` and
-//! `fig check` say, for a differential check against the Zig CLI. A refusal
-//! prints `error: <message>` (the parser's diagnostic, or the error's name),
-//! `--> FILE:LINE:COL` and the caret line's label.
+//! `fig check` say. A refusal prints `error: <message>` (the parser's
+//! diagnostic, or the error's name), `--> FILE:LINE:COL` and the caret
+//! line's label.
 //!
 //! Usage: `check_zon [-i zon|plist|nestedtext] [-o LANG] [--table] FILE...`.
 //! Without `-i`, the language is the file's extension (`.zon`, `.plist`,
@@ -29,8 +29,7 @@ fn language(name: &str) -> Option<&'static dyn Language> {
     }
 }
 
-/// `std.json.Stringify.encodeJsonString` with the default options: bytes
-/// past ASCII are written as they are.
+/// `s` as a JSON string literal: bytes past ASCII are written as they are.
 fn json_string(out: &mut Vec<u8>, s: &[u8]) {
     out.push(b'"');
     for &c in s {
@@ -49,8 +48,7 @@ fn json_string(out: &mut Vec<u8>, s: &[u8]) {
     out.push(b'"');
 }
 
-/// The table as `fig lang table` prints it (`src/contract/wire.zig`'s
-/// `tableToJson`).
+/// The table as `fig lang table` prints it (`fig_core::wire::table_to_json`).
 fn table_json(t: &Table) -> Vec<u8> {
     use fig_core::kit::table::{self as tb, Kind as K, NONE};
     let v = t.view();

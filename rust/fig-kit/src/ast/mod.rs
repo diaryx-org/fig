@@ -1,5 +1,3 @@
-//! Port of kit/src/ast/ast.zig.
-//!
 //! AST = Abstract Syntax Tree
 //!
 //! A document's values, as the node table holds them: one row per node
@@ -17,12 +15,10 @@
 //! comment layer, and equality. Navigation is `reader.rs` (more `impl AST`),
 //! construction `builder.rs`, and a printer's options `options.rs`.
 //!
-//! **Ownership (Rust).** An `AST` always owns its table (`storage`), whose
-//! source is an `Arc<[u8]>` shared with the `Document`. Zig's `borrow`,
-//! which reads a print's view in place, copies it here. Zig's AST decodes
-//! the comment and directive lists into slices once; here the comment runs
-//! are decoded once into texts by reference (`Text`), and `comments(id)`
-//! hands out `Comment`s borrowing the table.
+//! **Ownership.** An `AST` always owns its table (`storage`), whose source is
+//! an `Arc<[u8]>` shared with the `Document`; `borrow` copies a print's view.
+//! The comment runs are decoded once into texts by reference (`Text`), and
+//! `comments(id)` hands out `Comment`s borrowing the table.
 
 pub mod builder;
 pub mod options;
@@ -40,7 +36,7 @@ pub use builder::{Builder, Entry};
 pub use options::{SerializeOptions, SERIALIZE_ERRORS};
 pub use reader::PathSegment;
 
-/// `Node.Id`: unique number identifier for a node, its row.
+/// Unique number identifier for a node, its row.
 pub type NodeId = u32;
 
 /// One run of `comment_list`: node `node`'s comments in `slot`,
@@ -174,7 +170,7 @@ impl AST {
     }
 
     /// Drop the comment layer, as a printer asked to `strip_comments` is
-    /// handed it (Zig's `commentView` blanks `comment_runs`/`comment_list`).
+    /// handed it.
     pub fn strip_comments(&mut self) {
         self.comment_runs.clear();
         self.comment_list.clear();
@@ -487,12 +483,12 @@ impl AST {
     /// it becomes the AST's storage. `t` is emptied (keeping its source),
     /// whatever the outcome; nothing it held is copied.
     ///
-    /// Errors (`TableError`): `UnknownKind` — a row's `kind` is not a value
-    /// core knows; `MalformedTable` — a parent index past the table, a child
-    /// before its parent, a keyvalue without exactly a key and a value, a
-    /// mapping child that is not a keyvalue, a scalar with children, a row
-    /// with no span, a second root, a side fact naming no row, a text outside
-    /// the source and the buffer; `OutOfMemory`.
+    /// Errors: `UnknownKind` — a row's `kind` is not a value core knows;
+    /// `MalformedTable` — a parent index past the table, a child before its
+    /// parent, a keyvalue without exactly a key and a value, a mapping child
+    /// that is not a keyvalue, a scalar with children, a row with no span, a
+    /// second root, a side fact naming no row, a text outside the source and
+    /// the buffer; `OutOfMemory`.
     pub fn adopt(source: Arc<[u8]>, t: &mut Table, spans_rule: Spans) -> Result<AST> {
         let keep = t.source.clone();
         let mut storage = std::mem::replace(t, Table::init(keep));
@@ -521,8 +517,8 @@ impl AST {
     }
 
     /// An AST over a table fig filled and linked — what a `print` is handed —
-    /// read as it stands, with no check of the parse's rules. Zig reads the
-    /// view in place; this copies its lists.
+    /// read as it stands, with no check of the parse's rules. Its lists
+    /// are copied.
     pub fn borrow(source: Arc<[u8]>, v: &table::View<'_>) -> Result<AST> {
         let rows = v.row_slice();
         if rows.is_empty() {
@@ -917,7 +913,7 @@ impl<'a> Iterator for AnchorIterator<'a> {
     }
 }
 
-/// `TableError`: the names `adopt` and `borrow` return.
+/// The names `adopt` and `borrow` return.
 pub const TABLE_ERRORS: &[&str] = &["UnknownKind", "MalformedTable", "OutOfMemory"];
 
 /// Whether a table's rows must carry spans: a parse's do, and a print's,
@@ -948,7 +944,7 @@ pub struct TagDirective<'a> {
 
 /// A normalized, cross-format type identity — the companion to `NodeKind`
 /// (its tags, with `number` split into `Integer`/`Float`, the one
-/// distinction a bare kind tag can't otherwise carry). Zig's `Tag.KindTag`.
+/// distinction a bare kind tag can't otherwise carry).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum KindTag {
     Null,
@@ -971,7 +967,7 @@ impl KindTag {
         KindTag::Mapping,
     ];
 
-    /// The enum ordinal (Zig's `@backingInt`).
+    /// The enum ordinal.
     pub fn ordinal(self) -> u8 {
         self as u8
     }
@@ -1040,8 +1036,8 @@ impl<'a> Tag<'a> {
 
 /// A comment's original form — a hint. A printer whose target format lacks
 /// the requested form downgrades (a `Block` rendered to YAML/TOML becomes a
-/// run of `#` line comments). Zig's `Comment.Style`; the ordinal is the
-/// table's `COMMENT_LINE`/`COMMENT_BLOCK`.
+/// run of `#` line comments). The ordinal is the table's
+/// `COMMENT_LINE`/`COMMENT_BLOCK`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Style {
     #[default]
@@ -1135,7 +1131,7 @@ impl<'a> Node<'a> {
     }
 }
 
-/// A keyvalue's two children (Zig's anonymous `keyvalue` payload).
+/// A keyvalue's two children.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct KeyValue {
     pub key: NodeId,
@@ -1149,7 +1145,7 @@ pub enum NumberKind {
     Float,
 }
 
-/// A number, by its lexeme (`Node.Kind.Number`).
+/// A number, by its lexeme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Number<'a> {
     pub raw: &'a [u8],
@@ -1205,7 +1201,7 @@ impl ExtKind {
         ExtKind::Data,
     ];
 
-    /// The enum ordinal (Zig's `@backingInt`).
+    /// The enum ordinal.
     pub fn ordinal(self) -> u8 {
         self as u8
     }
@@ -1214,7 +1210,7 @@ impl ExtKind {
         Self::ALL.get(i as usize).copied()
     }
 
-    /// The Zig field name (`offset_datetime`), as the wire and
+    /// The name (`offset_datetime`), as the wire and
     /// `manifest::NativeKinds` spell it.
     pub fn name(self) -> &'static str {
         match self {
@@ -1248,7 +1244,7 @@ impl Extended<'_> {
     }
 }
 
-/// A node's kind with its payload (Zig's `Node.Kind`).
+/// A node's kind with its payload.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NodeKind<'a> {
     Null,
@@ -1270,7 +1266,7 @@ pub enum NodeKind<'a> {
     Alias(&'a [u8]),
 }
 
-/// A `NodeKind`'s arm alone (Zig's `std.meta.activeTag`).
+/// A `NodeKind`'s arm alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NodeTag {
     Null,
@@ -1285,7 +1281,7 @@ pub enum NodeTag {
 }
 
 impl<'a> NodeKind<'a> {
-    /// The arm (Zig's `activeTag`).
+    /// The arm.
     pub fn tag(&self) -> NodeTag {
         match self {
             NodeKind::Null => NodeTag::Null,
@@ -1315,7 +1311,7 @@ impl<'a> NodeKind<'a> {
         }
     }
 
-    /// The string payload (Zig's `kind.string`), or `None` for another arm.
+    /// The string payload, or `None` for another arm.
     pub fn as_string(&self) -> Option<&'a [u8]> {
         if let NodeKind::String(s) = *self { Some(s) } else { None }
     }

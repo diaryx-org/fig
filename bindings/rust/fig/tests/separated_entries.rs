@@ -287,7 +287,7 @@ fn a_declaration_list_takes_a_member_after_its_last() {
         set("fill: red;\nstroke: blue"),
         "fill: red;\nstroke: blue;\nopacity: 0.5"
     );
-    // Replacing and renaming were span splices before, and stay so.
+    // Replacing and renaming are span splices.
     assert_eq!(
         edit(decls, "fill:red;stroke:blue", |e| e
             .set_value(&at(&["fill"]), "green")),

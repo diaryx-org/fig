@@ -1,34 +1,22 @@
-//! Port of src/lsp/main.zig.
-//!
 //! fig-lsp — a minimal Language Server for the fig authoring dialect.
 //!
-//! This is a thin shell around the figl parser
-//! (`languages/figl/src/parser.zig`, `fig_figl::parser`). It
-//! speaks LSP JSON-RPC over stdio and, for now, does exactly one job well: on
-//! every open/change it re-parses the document and publishes the parser's
-//! teaching diagnostics (DESIGN.md's "every diagnostic names the fix") as
-//! squiggles.
+//! This is a thin shell around the figl parser (`fig_figl::parser`). It
+//! speaks LSP JSON-RPC over stdio and does exactly one job: on every
+//! open/change it re-parses the document and publishes the parser's teaching
+//! diagnostics (DESIGN.md's "every diagnostic names the fix") as squiggles.
 //!
-//! The parser stays the single source of truth — the Tree-sitter grammar
-//! under editors/ colors the text, this server is what makes the editor
-//! understand it. Formatting (`fig fmt`), hover, and completion are
-//! deliberately out of scope for this first cut; the didChange→parse→publish
-//! loop is the spine everything else hangs off of.
+//! The parser stays the single source of truth — the Tree-sitter grammar under
+//! editors/ colors the text, this server is what makes the editor understand
+//! it. Formatting (`fig fmt`), hover, and completion are deliberately out of
+//! scope.
 //!
-//! **The figl parser.** The Rust figl language is not ported yet. `diagnose`
-//! is written against the API every ported language's `parser.rs` has
-//! (`parse_collecting(input, format, &mut Report)`, `Report { diag, errors,
-//! warnings }`, `describe(code)`, `Warning::describe_warning(code)`) and the
-//! language's `DEFAULT_TYPE`, behind the `figl` feature of this crate: build
-//! with `--features figl` once `lang/figl` lands, and make it a default then.
-//! Without it the server runs and answers every message as the Zig one does,
-//! but publishes no diagnostics.
+//! `diagnose` needs this crate's `figl` feature, on by default. Without it
+//! the server runs and answers every message, but reports no diagnostics.
 //!
-//! Input JSON is read with `fig_core::wire::json`, which reads integers as
-//! `std.json` does and keeps any other number as text. Where the Zig server
-//! would trip a safety check on a message of the wrong shape (a `method` that
-//! is not a string, an `initialize` without an `id`, a `didOpen` whose
-//! `params` is not an object), this one ignores the message.
+//! Input JSON is read with `fig_core::wire::json`, which keeps any number
+//! that is not an `i64` as text. A message of the wrong shape (a `method`
+//! that is not a string, an `initialize` without an `id`, a `didOpen` whose
+//! `params` is not an object) is ignored.
 
 use std::collections::HashMap;
 use std::io::{self, BufRead, BufReader, Write};
@@ -38,14 +26,11 @@ use fig_core::wire::json::{self, Value};
 /// Hard cap on one JSON-RPC message.
 const MAX_BODY: usize = 64 * 1024 * 1024;
 
-/// The stdin buffer: a header line longer than this is the reader's
+/// The stdin buffer, and the longest header line: one longer is
 /// `StreamTooLong`, which ends the session as any read error does.
 const STDIN_BUF: usize = 64 * 1024;
 
 fn main() {
-    // Streaming on both halves of the transport, as the Zig server is
-    // (`readerStreaming`/`writerStreaming`): a standard stream is read and
-    // written from where it stands, never positionally.
     let stdin = io::stdin();
     let mut r = BufReader::with_capacity(STDIN_BUF, stdin.lock());
     let stdout = io::stdout();
@@ -106,8 +91,8 @@ fn read_message(r: &mut impl BufRead) -> io::Result<Option<Vec<u8>>> {
     Ok(Some(body))
 }
 
-/// `std.fmt.parseInt(usize, s, 10)`: an optional `+`, then digits, which
-/// may be separated by single underscores.
+/// A `usize` in decimal: an optional `+`, then digits, which may be separated
+/// by single underscores.
 fn parse_usize(s: &str) -> Option<usize> {
     let digits = s.strip_prefix('+').unwrap_or(s);
     if digits.is_empty() || digits.starts_with('_') || digits.ends_with('_') || digits.contains("__") {
@@ -311,8 +296,8 @@ impl<W: Write> Server<'_, W> {
 
 // ─── the parser's report ───
 
-/// One diagnostic as the server publishes it: where, the code (the Zig
-/// error's name, or the warning's tag), and the parser's teaching message.
+/// One diagnostic as the server publishes it: where, the code (the error's
+/// name, or the warning's in snake case), and the parser's teaching message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Diag {
     offset: usize,
@@ -361,8 +346,8 @@ fn diagnose(_text: &[u8]) -> Report {
     Report::default()
 }
 
-/// A Rust variant's name as Zig spells the enum tag: `StringLooksLikeLiteral`
-/// is `string_looks_like_literal` (`@tagName`).
+/// A variant's name in snake case, the published code of a warning:
+/// `StringLooksLikeLiteral` is `string_looks_like_literal`.
 #[cfg_attr(not(feature = "figl"), allow(dead_code))]
 fn tag_name(variant: &str) -> String {
     let mut out = String::new();
@@ -393,7 +378,7 @@ struct Range {
     end: Position,
 }
 
-/// `std.unicode.utf8ByteSequenceLength`.
+/// How long a UTF-8 sequence starting with `b` is, or `None` when none does.
 fn utf8_byte_sequence_length(b: u8) -> Option<usize> {
     match b {
         0x00..=0x7f => Some(1),
@@ -404,9 +389,8 @@ fn utf8_byte_sequence_length(b: u8) -> Option<usize> {
     }
 }
 
-/// `std.unicode.utf8Decode`: the codepoint of one whole sequence, or `None`
-/// for a bad continuation byte, an overlong encoding, a surrogate half or a
-/// codepoint past U+10FFFF.
+/// The codepoint of one whole sequence, or `None` for a bad continuation byte,
+/// an overlong encoding, a surrogate half or a codepoint past U+10FFFF.
 fn utf8_decode(s: &[u8]) -> Option<u32> {
     let cont = |b: u8| if b & 0xc0 == 0x80 { Some((b & 0x3f) as u32) } else { None };
     match s.len() {
@@ -465,7 +449,7 @@ fn position_at(source: &[u8], at: usize) -> Position {
 /// A range covering the offending token. When the diagnostic carries an
 /// exact end (`end_off`, e.g. a `: type` value's span) the squiggle stops
 /// there — so a trailing comment stays un-squiggled; otherwise it runs to
-/// end-of-line. Mirrors `Diagnostic.locate`'s "resting past a newline means
+/// end-of-line. Mirrors `Diagnostic::locate`'s "resting past a newline means
 /// the previous line" backtrack so the squiggle lands on the line the author
 /// sees.
 fn error_range(source: &[u8], offset: usize, end_off: Option<usize>) -> Range {

@@ -1,9 +1,9 @@
 // ZON, in JavaScript: the twin of fig's compiled `zon` format, row for row.
 //
 // ZON is a data format, and this module reads it as one. The compiled
-// format hands its source to `std.zig.Ast.parse(.zon)` and walks the tree
-// Zig's own parser built, but what the two sides are held to is not that
-// parser: it is the node table — every fixture in `tests/fixtures/zon`,
+// format hands its source to a port of Zig's own parser and walks the tree
+// that builds, but what the two sides are held to is not that parser: it
+// is the node table — every fixture in `test/fixtures/zon`,
 // row for row, comments and spans included — and the printer's bytes with
 // it. So what is written below is ZON's own grammar, small, rather than as
 // much of Zig as decides what ZON is.
@@ -562,7 +562,7 @@ const language = {
     flow_map_open: ".{",
     flow_map_close: "}",
   },
-  // The extension the Zig language claims: a file by that name reaches
+  // The extension the compiled language claims: a file by that name reaches
   // whichever of the two is registered.
   dialects: [{ name: "zon", extensions: ["zon"], splice: "literal", empty_doc_seed: ".{}\n", prints: { holds: { null: true, enum_literal: true, char_literal: true }, char_as: "number", comments: "pretty" } }],
   samples: ['.{ .a = 1, .b = .{ .c = "d" }, .e = .{ 1, 2 } }\n'],

@@ -1,5 +1,3 @@
-//! Port of kit/src/table.zig.
-//!
 //! The node table: what a language's `parse` writes and its `print` reads,
 //! as ABI 4 spells it (docs/proposals/core-only.md §4.9).
 //!
@@ -13,21 +11,19 @@
 //! fact is sparse: a document with no anchors, tags or comments has no row
 //! in those lists. Every offset is a `u32`, so a source is at most 4 GiB.
 //!
-//! **Ownership (Rust).** Zig's table borrows its source. Here the table
-//! owns it, shared, as an `Arc<[u8]>`: the `AST` adopted from the table and
-//! the `Document` over it hold the same allocation, so either can be stored
-//! and passed around without a lifetime. `Table::text` tells an in-source
-//! slice from any other by address, as Zig's does, so a parser must slice
-//! the table's own source (`Table::source_arc`, cloned before it borrows
-//! the table mutably) for its texts to stay in the source rather than be
-//! copied into the buffer.
+//! **Ownership.** The table owns its source, shared, as an `Arc<[u8]>`: the
+//! `AST` adopted from the table and the `Document` over it hold the same
+//! allocation, so either can be stored and passed around without a lifetime.
+//! `Table::text` tells an in-source slice from any other by address, so a
+//! parser must slice the table's own source (`Table::source_arc`, cloned
+//! before it borrows the table mutably) for its texts to stay in the source
+//! rather than be copied into the buffer.
 //!
 //! The rows and side facts are `#[repr(C)]`, laid out as `fig.h`'s
 //! `FigRow`, `FigText` and `FigTable*` records (the C `reserved` bytes are
-//! padding here), so the C ABI (`fig-capi`) hands a language a row or a
-//! list of a `Table` to write in place, as Zig's `extern struct`s are. A
-//! `View` is a struct of slices borrowing a `Table`; its C form, raw
-//! pointers and `size`, is `fig-capi`'s.
+//! padding here), so the C ABI (`fig-capi`) hands a language a row or a list
+//! of a `Table` to write in place. A `View` is a struct of slices borrowing a
+//! `Table`; its C form, raw pointers and `size`, is `fig-capi`'s.
 
 use std::sync::Arc;
 
@@ -295,8 +291,7 @@ impl Default for Diagnostic {
 }
 
 /// What a `print` is handed, and what any reader of a table reads: every
-/// list as a slice borrowing the table. (Zig's is pointers and counts, for
-/// the C ABI.)
+/// list as a slice borrowing the table.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct View<'a> {
     pub source: &'a [u8],

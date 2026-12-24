@@ -1,8 +1,7 @@
 //! ZON, Zig Object Notation for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! printer and editing rules for the language, in pure Rust, registered with
+//! fig's core, which carries no language until a crate like this one registers
+//! it. Typed values go to and from it as they do with `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_zon::from_str(input)?;
@@ -22,11 +21,9 @@
 //!
 //! # The language
 //!
-//! Port of languages/zon/src/zon.zig.
-//!
-//! ZON leans on the Zig standard library's tokenizer and parser, which the
-//! Zig build imports and the Rust port carries alongside (`zig_tokenizer`,
-//! `zig_parse`, `zig_string_literal`; see `parser.rs`).
+//! ZON is read by ports of the Zig standard library's own tokenizer, parser
+//! and string-literal decoder (`zig_tokenizer`, `zig_parse`,
+//! `zig_string_literal`; see `parser.rs`).
 
 pub mod parser;
 pub mod printer;
@@ -42,12 +39,11 @@ use fig_kit::language::{
 use fig_kit::table::Table;
 use fig_kit::Result;
 
-/// The ZON dialects (Zig's `Type`).
+/// The ZON dialects.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Type {
-    /// ZON as accepted by the Zig 0.16 `std.zig` parser. There is no
-    /// versioned ZON spec; the grammar tracks whatever the pinned compiler
-    /// accepts.
+    /// ZON as accepted by the Zig 0.17.0 `std.zig` parser. There is no
+    /// versioned ZON spec; the grammar is whatever the ported parser accepts.
     Zon,
 }
 
@@ -61,7 +57,7 @@ impl Type {
     }
 }
 
-/// The ZON language (Zig's `Language`).
+/// The ZON language.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Zon;
 

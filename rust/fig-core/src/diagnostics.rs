@@ -1,5 +1,3 @@
-//! Port of src/diagnostics.zig.
-//!
 //! Serialization diagnostics: a read-only pass that reports what a conversion
 //! would silently lose.
 //!
@@ -18,9 +16,9 @@
 //! mirrors `lossless::lossy_strip` — same dotted/`[i]` path building — but emits
 //! instead of removing.
 //!
-//! Scope is serialization only. Read-side lossiness (deserialize's
-//! `ignore_unknown_fields`, YAML materialize dropping tags/anchors) is not
-//! covered here; the model is additive if that is ever wanted.
+//! Scope is serialization only. Read-side lossiness (YAML materialize dropping
+//! tags/anchors) is not covered here; the model is additive if that is ever
+//! wanted.
 //!
 //! API:
 //! ```text
@@ -82,7 +80,7 @@ pub enum Cause {
 }
 
 impl Code {
-    /// The Zig field name (`comment_dropped`), as the wire spells it.
+    /// The snake_case name (`comment_dropped`), as the wire spells it.
     pub fn name(self) -> &'static str {
         match self {
             Code::CommentDropped => "comment_dropped",
@@ -94,7 +92,7 @@ impl Code {
 }
 
 impl Cause {
-    /// The Zig field name (`format_limitation`), as the wire spells it.
+    /// The snake_case name (`format_limitation`), as the wire spells it.
     pub fn name(self) -> &'static str {
         match self {
             Cause::FormatLimitation => "format_limitation",
@@ -406,13 +404,14 @@ fn holds_ext(holds: &NativeKinds, ext: ExtKind) -> bool {
 }
 
 /// The value loss printing `kind` at `depth` to `e` would cause, or `None`,
-/// from its declaration alone — the same two declarations the CLI strips by,
-/// so the warning and the strip cannot disagree. `lossless` names the kinds
-/// it holds: a `null` it lacks is dropped, an extended scalar it lacks
-/// reaches its printer as text. `max_mapping_depth` makes it a flat format:
-/// no `null`, no sequence, no mapping past the depth. Typed scalars are not
-/// reported degraded, as a compiled flat format's are, because nothing in
-/// the declaration says so.
+/// from its declaration alone. A dialect's `prints` decides when it has one
+/// (`declared_loss`); else the two declarations the CLI strips by, so the
+/// warning and the strip cannot disagree. `lossless` names the kinds it holds:
+/// a `null` it lacks is dropped, an extended scalar it lacks reaches its
+/// printer as text. `max_mapping_depth` makes it a flat format: no `null`, no
+/// sequence, no mapping past the depth. Typed scalars are not reported
+/// degraded without a `prints`, because nothing else in the declaration says
+/// so.
 fn value_loss(e: &Entry, kind: &NodeKind<'_>, depth: usize) -> Option<Loss> {
     let caps = e.language.caps;
     if let Some(p) = &e.prints {
@@ -599,13 +598,14 @@ mod tests {
     #[test]
     fn char_literal_is_native_to_fig_degrades_to_a_number_elsewhere() {
         // Wrapped in a mapping (not bare at the root) so this exercises the
-        // char-literal KIND's capability, not fig's separate root-position rule.
+        // char-literal KIND's capability, not figl's separate root-position
+        // rule.
         fn f(b: &mut Builder) -> NodeId {
             let k = b.add_string(b"a").unwrap();
             let v = b.add_extended(ExtKind::CharLiteral, b"65").unwrap(); // 'A'
             b.add_mapping(&[MapEntry { key: k, value: v }]).unwrap()
         }
-        // fig re-emits it via `: char =` — no loss.
+        // figl re-emits it via `: char =` — no loss.
         if let Some(fig) = analyze_built(f, "figl", Options::default()) {
             assert_eq!(0, fig.len());
         }

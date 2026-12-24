@@ -1,5 +1,3 @@
-//! Port of kit/src/document.zig.
-//!
 //! A parsed document: its source, and the tree read from it (`ast`), whose
 //! rows carry every node's span and whose sparse lists carry the other
 //! source positions the editor splices at — anchor and tag tokens, item
@@ -7,9 +5,9 @@
 //! name is written. The accessors here read those; the tree's own are on
 //! `AST`.
 //!
-//! **Ownership (Rust).** Zig's `Document` borrows its source. Here `source`
-//! is the same shared `Arc<[u8]>` the AST's table holds, so a `Document`
-//! owns everything it reads and can be stored and moved freely.
+//! **Ownership.** `source` is the same shared `Arc<[u8]>` the AST's table
+//! holds, so a `Document` owns everything it reads and can be stored and
+//! moved freely.
 
 use std::sync::Arc;
 
@@ -79,8 +77,8 @@ pub type NodeRegion = table::SpanFact;
 /// is a new region; figl's `p` in `c[].p[]`, after `c[]`'s own lines), while
 /// an entry mention is on one of the parent's own entry lines (a dotted key,
 /// a fig header at the parent's depth). The editor's block insert reads it
-/// to keep a new entry inside the intended table, and `renameContainer` and
-/// a section's `replaceKeyAtPath` rewrite every mention at once.
+/// to keep a new entry inside the intended table, and `rename_container`
+/// and a section's `replace_key_at_path` rewrite every mention at once.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NodeMention {
     pub node_id: NodeId,
@@ -235,7 +233,7 @@ impl Document {
     /// (`key:` over indented lines). A format whose values never change shape
     /// (JSON, TOML) records none and gets the direct span splice. The
     /// separator also fixes where the value's text begins: past it, then past
-    /// any anchor or tag. See the editor's `replaceValAtPath`.
+    /// any anchor or tag. See the editor's `replace_val_at_path`.
     pub fn sep_span(&self, node: &Node<'_>) -> Option<Span> {
         let f = table::fact_of(self.ast.sep_facts(), node.id)?;
         Some(Span::new(f.start as usize, f.end as usize))

@@ -1,8 +1,6 @@
-//! Port of src/cli/types.zig.
-//!
 //! CLI-only type definitions shared across the `fig` binary: the `Format`
-//! enum, the `CliActionOptions` action model, the in-place
-//! `EditOp` union, and the small helper types (`CliConfig`, `Detected`,
+//! type, the `CliActionOptions` action model, the in-place
+//! `EditOp` enum, and the small helper types (`CliConfig`, `Detected`,
 //! `APPEND_INDEX`) threaded through arg parsing and dispatch.
 //! Nothing here touches I/O or does any real work — see `args.rs` for
 //! parsing, `actions.rs` for execution.
@@ -15,8 +13,8 @@ use fig_core::registry::{self, Entry};
 use fig_core::serialize::Target;
 
 // gron is a CLI-only format: it lives here in the binary, never in the `fig`
-// library, the C ABI, or `Language.detect`. It rides the `get` pipeline by
-// deriving straight from the public AST (see `cli/gron.rs`).
+// library, the C ABI, or content sniffing. It rides the `get` pipeline by
+// deriving straight from the public AST (see `gron.rs`).
 use crate::gron;
 
 /// What a CLI command reads or writes: `canonical`, the AST's 1:1 oracle
@@ -98,8 +96,8 @@ pub fn to_target(f: Format) -> Option<Target> {
     }
 }
 
-/// Part of a command-line path: Zig's `fig.AST.PathSegment`, owning its key
-/// (a quoted or escaped key is decoded into bytes of its own).
+/// Part of a command-line path: a `PathSegment` that owns its key (a quoted or
+/// escaped key is decoded into bytes of its own).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PathSeg {
     Key(Vec<u8>),
@@ -171,7 +169,7 @@ pub struct EditOptions {
     pub value_mode: ValueMode,
     pub format: Format,
     /// Set when the format could not be inferred from the file extension:
-    /// the handler then sniffs the file's contents with `Language.detect`.
+    /// the handler then sniffs the file's contents.
     pub detect: bool,
 }
 
@@ -207,7 +205,7 @@ pub struct InsertOptions {
     pub value_mode: ValueMode,
     pub format: Format,
     /// Set when the format could not be inferred from the extension; the
-    /// handler then sniffs the contents with `Language.detect`.
+    /// handler then sniffs the contents.
     pub detect: bool,
 }
 
@@ -229,9 +227,9 @@ pub struct GetOptions {
     pub from: Format,
     pub to: Format,
     /// Set when `from` could not be inferred from the file extension and no
-    /// `--input` was given: the handler sniffs the contents with
-    /// `Language.detect`. When `to` was also left to default (`output_explicit`
-    /// is false), the detected format flows through to the output too.
+    /// `--input` was given: the handler sniffs the contents. When `to` was
+    /// also left to default (`output_explicit` is false), the detected format
+    /// flows through to the output too.
     pub detect: bool,
     /// Whether `--output`/`-o` was given. When false and `detect` fires, the
     /// detected input format becomes the output format (echo round-trip).
@@ -276,7 +274,7 @@ pub struct CommentOptions {
     pub get: bool,
     pub format: Format,
     /// Set when the format could not be inferred from the file extension:
-    /// the handler then sniffs the file's contents with `Language.detect`.
+    /// the handler then sniffs the file's contents.
     pub detect: bool,
 }
 
@@ -308,8 +306,7 @@ pub struct FmtOptions {
     /// no `--output`: reformatting never changes the document's format.
     pub from: Format,
     /// Set when `from` could not be inferred from the file extension and no
-    /// `--input` was given: the handler sniffs the contents with
-    /// `Language.detect`.
+    /// `--input` was given: the handler sniffs the contents.
     pub detect: bool,
     /// Output style — see `get`'s twin field.
     pub serialize: SerializeOptions,
@@ -336,8 +333,7 @@ pub struct ConvertOptions {
     pub from: Format,
     pub to: Format,
     /// Set when `from` couldn't be pinned by `--input`/the file extension:
-    /// the handler sniffs the contents with `Language.detect`, mirroring
-    /// `fmt`/`get`.
+    /// the handler sniffs the contents, as `fmt`/`get` do.
     pub detect: bool,
     /// As in `get`: drop unknown/custom YAML tags instead of erroring,
     /// when converting away from YAML.
@@ -416,12 +412,12 @@ pub struct ExternalOptions {
     /// what was typed rather than what was looked up.
     pub name: String,
     /// `fig-<name>` — the executable to look for on PATH. Always spelled
-    /// `fig-`, never after `binary_name`: a renamed or path-qualified argv[0]
-    /// (`./zig-out/bin/fig`) would otherwise ask for a sibling nothing ships.
+    /// `fig-`, never after `binary_name`: a renamed or path-qualified `argv[0]`
+    /// (`./target/release/fig`) would otherwise ask for a sibling nothing ships.
     ///
     /// `None` when `name` is a word that could not name an executable at all
     /// (`fig config.toml`, `fig --colour`), which is the ordinary "no such
-    /// action" case wearing this union's clothes: there is nothing to look
+    /// action" case wearing this struct's clothes: there is nothing to look
     /// up, and `argv` is empty.
     pub program: Option<String>,
     /// The full argv to hand over: `program`, then every argument after the
@@ -486,7 +482,7 @@ pub enum EditOp {
     RemoveSeqItem(usize),
     /// `ReplaceValue` and `Set` for a value fig rendered that is a string:
     /// the payload is the string, and `text` fig's spelling of it. A string
-    /// it replaces keeps its quote style (`Editor.replace_string_at_path`).
+    /// it replaces keeps its quote style (`Editor::replace_string_at_path`).
     /// `render_edit` makes these; nothing asks for one directly.
     ReplaceString(Vec<u8>),
     SetString(Vec<u8>),
@@ -499,7 +495,7 @@ pub enum EditOp {
 pub const APPEND_INDEX: usize = usize::MAX;
 
 /// What `args::parse_config` makes of the command line: the action, with
-/// its options resolved, and the name fig was run as (argv[0]), which the
+/// its options resolved, and the name fig was run as (`argv[0]`), which the
 /// reports quote.
 #[derive(Debug, Clone)]
 pub struct CliConfig {

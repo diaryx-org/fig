@@ -1,21 +1,18 @@
-//! fig's C ABI, `bindings/c/include/fig.h`, over fig-core: the port of
-//! `src/c_api.zig` (docs/proposals/rust-core.md §4 step 5, "`libfig` and the
-//! wasm modules are built from Rust, with `fig.h` unchanged").
+//! fig's C ABI, `bindings/c/include/fig.h`, over fig-core.
 //!
-//! Every function fig.h declares is exported here under its own name, with
-//! its own signature, statuses and ownership rules. What each one does is
+//! Every function fig.h declares is exported here under its own name, with its
+//! own signature, statuses and ownership rules. What each one does is
 //! `fig_core::api`'s (documents, values, editors, statuses) and
-//! `fig_core::registry`'s (formats); this crate is the marshalling Zig's
-//! file does around them — pointers and lengths, size-versioned records,
-//! borrowed out-parameters, handles, and a C-registered language as a
-//! `Language` that calls its vtable (`language`). The `unsafe` is at that
-//! boundary: each block says why it is sound, and what it relies on the
-//! caller for is what fig.h states.
+//! `fig_core::registry`'s (formats); this crate is the marshalling around them
+//! — pointers and lengths, size-versioned records, borrowed out-parameters,
+//! handles, and a C-registered language as a `Language` that calls its vtable
+//! (`language`). The `unsafe` is at that boundary: each block says why it is
+//! sound, and what it relies on the caller for is what fig.h states.
 //!
-//! The library bundles no language, as Zig's `libfig` does not: the
-//! registry starts empty (`fig_core::registry::install_global`), and a
-//! program registers each format it uses through `fig_language_register`.
-//! The `bundle` feature preregisters fig-core's ten instead.
+//! The library bundles no language: the registry starts empty
+//! (`fig_core::registry::install_global`), and a program registers each format
+//! it uses through `fig_language_register`. The `bundle` feature preregisters
+//! fig's ten instead.
 //!
 //! Built for wasm32 the cdylib is the module the TypeScript binding loads
 //! (`bindings/typescript/src/ffi.ts`): these exports, its `memory`, and the
@@ -62,10 +59,10 @@ pub use wasm::*;
 
 static INIT: Once = Once::new();
 
-/// Settle the process-wide registry before anything looks a format up:
-/// empty, unless the `bundle` feature asks for fig's ten languages, which it
-/// registers from their crates (Zig's `ensureBundled`; a refusal stops at the
-/// language refused, as its `registerAll(...) catch {}` does).
+/// Settle the process-wide registry before anything looks a format up: empty,
+/// unless the `bundle` feature asks for fig's ten languages, which it
+/// registers from their crates, stopping without a word at the first one
+/// refused.
 pub(crate) fn init() {
     INIT.call_once(|| {
         fig_core::registry::install_global(fig_core::registry::Registry::new());
@@ -92,8 +89,8 @@ pub(crate) fn init() {
 // MARSHALLING
 // ============================================================================
 
-/// `sliceOf`: `len` bytes at `ptr`, or `None` for a null pointer with a
-/// nonzero length. Zero bytes are the empty slice whatever the pointer.
+/// `len` bytes at `ptr`, or `None` for a null pointer with a nonzero length.
+/// Zero bytes are the empty slice whatever the pointer.
 ///
 /// # Safety
 ///
@@ -138,14 +135,14 @@ pub(crate) unsafe fn cstr<'a>(p: *const c_char) -> Option<&'a [u8]> {
     Some(unsafe { CStr::from_ptr(p) }.to_bytes())
 }
 
-/// Whether a caller's `FigError.size` covers the field at `offset` of
-/// `size` bytes (`errCovers`).
+/// Whether a caller's `FigError.size` covers the field at `offset` of `len`
+/// bytes.
 fn err_covers(size: u32, offset: usize, len: usize) -> bool {
     size as usize >= offset + len
 }
 
-/// `fillError`: write `status` and `message` into `out_err` (when non-null)
-/// as far as its `size` covers, its location unknown, and return `status`.
+/// Write `status` and `message` into `out_err` (when non-null) as far as its
+/// `size` covers, its location unknown, and return `status`.
 pub(crate) fn fill_error(out_err: *mut FigError, status: FigStatus, message: &[u8]) -> FigStatus {
     let e = fig_core::api::FigError { code: status_of(status), byte_offset: 0, line: 0, column: 0, message: message.to_vec() };
     write_error(out_err, &e);

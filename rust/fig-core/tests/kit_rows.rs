@@ -1,14 +1,9 @@
-//! Port of src/contract/kit_rows_test.zig: the kit's row writer —
-//! `RowWriter`, `ChildIndex` and `flat_map` — held to the fixtures every
-//! binding's kit is held to (`kit/testdata/rows/`, whose README names the
-//! ops): rows written in any order, linked, put by a duplicate policy, and
-//! finished into the pre-order table each file gives, compared as the wire
-//! spells it.
-//!
-//! The tests read the fixtures from the repository at run time. The Zig
-//! file's second half drives the same fixtures through the C API's
-//! `fig_table_*` functions, which the Rust core does not export; it is not
-//! ported.
+//! The kit's row writer — `RowWriter`, `ChildIndex` and `flat_map` — held to
+//! the fixtures every binding's kit is held to (`kit/testdata/rows/`, whose
+//! README names the ops): rows written in any order, linked, put by a
+//! duplicate policy, and finished into the pre-order table each file gives,
+//! compared as the wire spells it. The fixtures are read from the repository
+//! at run time.
 
 use std::collections::HashMap;
 use std::sync::Arc;

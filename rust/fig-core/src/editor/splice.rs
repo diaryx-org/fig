@@ -1,15 +1,5 @@
-//! Port of src/editor/splice.zig.
-//!
-//! Source-coordinate utilities shared by the editor engine, the regions
-//! module and the formats' editor tests.
-//!
-//! This file used to be the API a format's editing hooks were written
-//! against, stated as a file boundary: what a hook could reach was the free
-//! functions here and a handful of `Editor` members. There are no hooks any
-//! more — a format states facts (`syntax`, what its parser records on
-//! `Document`) and spells fragments (the renderers, which are pure string
-//! functions) and never receives the editor — so the boundary is simply the
-//! engine's own. See `docs/proposals/runtime-languages.md` §4.4.
+//! Source-coordinate utilities shared by the editor engine, the regions module
+//! and the formats' editor tests.
 //!
 //! **Source-coordinate utilities.** Editing reframes splice text against the
 //! raw source, because indentation, trailing newlines, and comments live
@@ -18,13 +8,12 @@
 //! not represented in the AST at all). The functions below are that
 //! arithmetic, shared by the engine and `editor/regions.rs`.
 //!
-//! The byte-slice helpers at the bottom (`find`, `trim`, …) are Zig's
-//! `std.mem` functions the engine leans on, with Zig's semantics (an empty
+//! The byte-slice helpers are at the bottom (`find`, `trim`, …).
 //! needle is found at the start; `is_whitespace` is `std.ascii`'s set).
 
 use crate::kit::manifest::Syntax;
 
-// The line helpers languages share are the kit's (`kit/lines.rs`).
+// The line helpers languages share are the kit's (`fig-kit/src/lines.rs`).
 pub use crate::kit::lines::{
     at_line_start, column_of, first_non_space, flow_open_end, is_flow, line_end_after, line_start_before, text_start,
 };
@@ -178,7 +167,7 @@ pub fn full_order(order: &[usize], n: usize) -> Vec<usize> {
     result
 }
 
-// ── Zig's `std.mem` helpers, with Zig's semantics ───────────────────────────
+// ── byte-slice helpers ──────────────────────────────────────────────────
 
 /// The line break a line written at `at` ends in: at a line's start, the one
 /// that ended the line above; inside a line, the one that ends it. The first
@@ -211,13 +200,12 @@ pub fn crlf_lines(text: &[u8]) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// `std.mem.indexOf`: the first index of `needle` in `hay`; an empty needle
-/// is found at 0.
+/// The first index of `needle` in `hay`; an empty needle is found at 0.
 pub fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     find_from(hay, 0, needle)
 }
 
-/// `std.mem.indexOfPos`: the first index at or after `start` of `needle`.
+/// The first index at or after `start` of `needle`.
 pub fn find_from(hay: &[u8], start: usize, needle: &[u8]) -> Option<usize> {
     if needle.len() > hay.len() || start > hay.len() {
         return None;
@@ -236,12 +224,12 @@ pub fn find_from(hay: &[u8], start: usize, needle: &[u8]) -> Option<usize> {
     None
 }
 
-/// `std.mem.indexOfScalar`.
+/// The first index of `b`.
 pub fn find_byte(hay: &[u8], b: u8) -> Option<usize> {
     hay.iter().position(|&c| c == b)
 }
 
-/// `std.mem.indexOfScalarPos`.
+/// The first index at or after `start` of `b`.
 pub fn find_byte_from(hay: &[u8], start: usize, b: u8) -> Option<usize> {
     if start >= hay.len() {
         return None;
@@ -249,12 +237,12 @@ pub fn find_byte_from(hay: &[u8], start: usize, b: u8) -> Option<usize> {
     hay[start..].iter().position(|&c| c == b).map(|i| start + i)
 }
 
-/// `std.mem.indexOfAny`.
+/// The first index of any byte of `set`.
 pub fn find_any(hay: &[u8], set: &[u8]) -> Option<usize> {
     hay.iter().position(|c| set.contains(c))
 }
 
-/// `std.mem.trimStart`.
+/// `s` less any leading bytes of `set`.
 pub fn trim_start<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     let mut i = 0;
     while i < s.len() && set.contains(&s[i]) {
@@ -263,7 +251,7 @@ pub fn trim_start<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     &s[i..]
 }
 
-/// `std.mem.trimEnd`.
+/// `s` less any trailing bytes of `set`.
 pub fn trim_end<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     let mut e = s.len();
     while e > 0 && set.contains(&s[e - 1]) {
@@ -272,12 +260,12 @@ pub fn trim_end<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     &s[..e]
 }
 
-/// `std.mem.trim`.
+/// `s` less any bytes of `set` at either end.
 pub fn trim<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     trim_start(trim_end(s, set), set)
 }
 
-/// `std.ascii.isWhitespace`: space, `\t`, `\n`, `\r`, VT and FF.
+/// Space, `\t`, `\n`, `\r`, VT or FF.
 pub fn is_whitespace(c: u8) -> bool {
     matches!(c, b' ' | b'\t' | b'\n' | b'\r' | 0x0B | 0x0C)
 }

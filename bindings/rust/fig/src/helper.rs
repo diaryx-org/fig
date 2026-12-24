@@ -1031,7 +1031,7 @@ pub fn table_from_value(v: &Value) -> Result<NodeTable, LanguageError> {
     {
         t.regions.push(RegionRow {
             node: n(r, "node")? as u32,
-            // The wire keeps a region's offsets flat, as it always has.
+            // The wire keeps a region's offsets flat.
             span: Span {
                 start: n(r, "start")? as usize,
                 end: n(r, "end")? as usize,

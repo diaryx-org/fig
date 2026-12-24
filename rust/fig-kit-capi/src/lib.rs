@@ -1,14 +1,14 @@
-//! The kit's rules: `fig_kit_*` (`kit/src/rules.zig`), for a language that
-//! is not Zig — how a number is spelled, which datetime a token is, what a
-//! bare token means, a JSON string's quoting, and the XML tokenizer. Each
-//! reads `len` bytes and keeps nothing; the rule is fig-core's kit.
+//! The kit's rules: `fig_kit_*`, for a language that is not written in Rust —
+//! how a number is spelled, which datetime a token is, what a bare token
+//! means, a JSON string's quoting, and the XML tokenizer. Each reads `len`
+//! bytes and keeps nothing; the rule is fig-core's kit.
 //!
 //! `libfig` carries them (`fig-capi` re-exports this crate), and built alone
-//! for wasm32 they are `fig-kit.wasm` (`kit/src/js.zig`), the module the
-//! TypeScript binding's JavaScript kit answers through (`kit/rules.js`): it
+//! for wasm32 they are `fig-kit.wasm`, the module the TypeScript binding's
+//! JavaScript kit answers through (`bindings/typescript/kit/rules.js`): it
 //! imports nothing, and keeps no state between calls. The caller writes its
-//! input into a buffer it takes from `fig_kit_alloc`, with room behind it
-//! for an answer.
+//! input into a buffer it takes from `fig_kit_alloc`, with room behind it for
+//! an answer.
 
 use fig_core::kit::literal::{self, NumberKind, Sniffed};
 use fig_core::kit::table::Kind;
@@ -238,7 +238,7 @@ pub unsafe extern "C" fn fig_kit_json_string_quote(raw: *const u8, len: usize, q
     unsafe { answer(&w, out, out_cap) }
 }
 
-/// `xml_errors`: a refusal's `FIG_XML_ERR_*`, 0 for none of them.
+/// A refusal's `FIG_XML_ERR_*`, 0 for none of them.
 fn xml_error_code(name: &str) -> i32 {
     const NAMES: [&str; 8] = [
         "UnclosedTag",

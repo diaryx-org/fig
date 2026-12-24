@@ -1,7 +1,5 @@
-//! Port of languages/nestedtext/src/parser.zig.
-//!
 //! The parser turns NestedText-formatted bytes into the node table fig hands
-//! it, a row per node (`RowWriter`, through `kit::flat_map`).
+//! it, a row per node (`RowWriter`, through `fig_kit::flat_map`).
 //!
 //! Every scalar is an untyped `string` — NestedText, like INI, never coerces
 //! a value's type at the format layer (see `nestedtext.org`'s design
@@ -55,12 +53,7 @@ use fig_kit::span::Span;
 use fig_kit::table::{self, Table};
 use fig_kit::{Error, Result};
 
-/// `ParseError` (with the tokenizer's `InvalidIndentChar` and
-/// `OutOfMemory`): `InvalidUtf8`, `TopLevelIndent`, `InvalidIndentation`,
-/// `ExpectedDictItem`, `ExpectedListItem`, `UnrecognizedLine`,
-/// `MissingValue`, `MultilineKeyNoValue`, `MultilineKeyBadValue`,
-/// `DuplicateKey`, `ExtraContent`, `ExtraCharsAfterDelim`, `UnclosedDelim`,
-/// `ExpectedColon`, `ExpectedCommaOrClose`.
+/// The names this parser fails with; `InvalidIndentChar` is the tokenizer's.
 pub const PARSE_ERRORS: &[&str] = &[
     "InvalidUtf8",
     "TopLevelIndent",
@@ -252,9 +245,8 @@ fn is_inline_stop(c: u8) -> bool {
     c == b',' || c == b'{' || c == b'}' || c == b'[' || c == b']'
 }
 
-/// `std.mem.trimEnd(u8, s, set)` for a set of single bytes and the
-/// two-byte NBSP (`trimEnd` trims any byte in the set, so `\xC2\xA0` is the
-/// bytes 0xC2 and 0xA0 each).
+/// `s` without its trailing bytes that are in `set`. NBSP's two bytes, 0xC2
+/// and 0xA0, are matched each on its own.
 fn trim_end<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     let end = s.iter().rposition(|c| !set.contains(c)).map_or(0, |e| e + 1);
     &s[..end]
@@ -329,15 +321,15 @@ impl<'t> Parser<'t> {
     }
 
     /// Snapshot-and-clear the currently pending leading comments, WITHOUT
-    /// attaching them to a node yet. Split out of `claim_leading` for
-    /// `parse_list_block`: a list item has no node of its own to claim onto
-    /// until AFTER `parse_item_value` returns (unlike a dict item, which
-    /// creates its key node — and calls `claim_leading` on it — before
-    /// parsing its value), and if that value is itself a nested container,
-    /// its own first entry would otherwise call `claim_leading` FIRST and
-    /// steal the comment meant for the outer list item. Callers on this path
-    /// snapshot before recursing into `parse_item_value`, then
-    /// `attach_leading` once the item's real node id is known.
+    /// attaching them to a node yet. For `parse_list_block`: a list item has
+    /// no node of its own to claim onto until AFTER `parse_item_value`
+    /// returns (unlike a dict item, which creates its key node — and calls
+    /// `claim_leading` on it — before parsing its value), and if that value
+    /// is itself a nested container, its own first entry would otherwise call
+    /// `claim_leading` FIRST and steal the comment meant for the outer list
+    /// item. Callers on this path snapshot before recursing into
+    /// `parse_item_value`, then `attach_leading` once the item's real node id
+    /// is known.
     fn take_leading(&mut self) -> Option<Vec<Span>> {
         if self.pending_leading.is_empty() {
             return None;
@@ -1016,11 +1008,11 @@ mod tests {
 
     #[test]
     fn leading_comment_above_a_list_item_attaches_to_the_item_not_a_descendant_of_its_nested_value() {
-        // Regression: a list item has no node of its own until its value is
-        // fully parsed, so a comment captured just above it must be
-        // snapshotted BEFORE recursing into a nested value — otherwise that
-        // value's own first entry (here, the `nested` key) claims it first.
-        // See `take_leading`'s doc comment.
+        // A list item has no node of its own until its value is fully parsed,
+        // so a comment captured just above it must be snapshotted BEFORE
+        // recursing into a nested value — otherwise that value's own first
+        // entry (here, the `nested` key) claims it first. See
+        // `take_leading`'s doc comment.
         let ast = parse_abstract(b"- a\n# middle item note\n-\n    nested: 1\n- c\n", NT).unwrap();
         let item = ast.get_val_by_path(&[PathSegment::Index(1)]).unwrap();
         let cs = ast.comments(item.id);

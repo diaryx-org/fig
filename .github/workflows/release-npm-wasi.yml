@@ -13,9 +13,8 @@ name: Release (npm-wasi)
 # unconditionally. The package's version is that one version, checked below.
 #
 # Required repository secret:
-# NPM_TOKEN  — npm automation token with publish rights (not yet set — this
-# job will fail at the publish step until it's added: `gh secret
-# set NPM_TOKEN`); needs publish rights to @diaryx/fig-wasi.
+# NPM_TOKEN  — npm automation token with publish rights (`gh secret set
+# NPM_TOKEN`); without it this job fails at the publish step. Needs publish rights to @diaryx/fig-wasi.
 on:
   workflow_dispatch: {}
   push: { tags: [v*.*.*] }

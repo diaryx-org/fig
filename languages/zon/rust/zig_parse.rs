@@ -9,15 +9,13 @@
 //! ported production for production, so that exactly the same documents
 //! parse.
 //!
-//! **What is kept (Rust).** Zig's parser records an error and, in its
-//! default recovering mode, carries on; any error at all makes the document
-//! `InvalidZon`, so this port stops at the first (`Err(ParseError)`) —
-//! every `warn` and `fail` of the Zig is a refusal here, and the recovery
-//! paths (`findNextContainerMember`, `findNextStmt`) are never reached. The
-//! tree it builds keeps what fig's walk reads: the ZON-shaped nodes (literals,
-//! `-x`, `(x)`, `.{…}`/`T{…}` initializers) with their tokens, and for every
-//! other node its first token and whether it is a variable declaration (the
-//! one node tag the grammar itself consults).
+//! **What is kept.** Zig's parser records an error and, in its default
+//! recovering mode, carries on; any error at all makes the document
+//! `InvalidZon`, so this port stops at the first (`Err(ParseError)`) and has
+//! no recovery paths. The tree it builds keeps what fig's walk reads: the
+//! ZON-shaped nodes (literals, `-x`, `(x)`, `.{…}`/`T{…}` initializers) with
+//! their tokens, and for every other node its first token and whether it is a
+//! variable declaration (the one node tag the grammar itself consults).
 
 use super::zig_tokenizer::{Tag, Token};
 

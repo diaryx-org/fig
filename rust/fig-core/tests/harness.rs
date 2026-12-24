@@ -1,5 +1,5 @@
-//! Port of src/contract/harness.zig's tests: the checks that hold for ANY
-//! format, run over every dialect of every language this crate bundles.
+//! The checks that hold for ANY format, run over every dialect of every
+//! language this crate bundles.
 //!
 //!   * every `empty_doc_seed` parses (it is what `set` writes to a file that
 //!     does not exist yet) and round-trips;
@@ -11,9 +11,8 @@
 //!   * `Editor` constructs over every sample of an editable format, and a
 //!     no-op splice leaves the source untouched and the document parsed.
 //!
-//! The registry's registration harness (`registry.rs`'s
-//! `check_registration`, Zig's runtime.zig) runs the same checks over a
-//! registration, through the registered language.
+//! The registry's registration harness (`registry.rs`'s `check_registration`)
+//! runs the same checks over a registration, through the registered language.
 
 use fig_core::editor::Editor;
 use fig_core::kit::ast::{NodeKind, SerializeOptions, AST};
@@ -22,8 +21,7 @@ use fig_core::kit::language::{Dialect, DialectInfo, Language};
 use fig_core::kit::span::Span;
 use fig_core::serialize::{serialize_with, Target};
 
-/// fig's ten languages, from their crates, in `LIST_ROWS` order (Zig's
-/// `list.rows` filtered by `bundle.bundles`).
+/// fig's ten languages, from their crates, in `LIST_ROWS` order.
 fn bundled() -> Vec<&'static dyn Language> {
     vec![
         &fig_json::LANGUAGE,
@@ -50,7 +48,7 @@ fn dialects() -> Vec<(&'static dyn Language, &'static DialectInfo)> {
     out
 }
 
-/// Whether the language declares `samples` (Zig's `@hasDecl(Lang, "samples")`).
+/// Whether the language declares `samples`.
 fn has_samples(l: &dyn Language) -> bool {
     !l.samples().is_empty()
 }

@@ -1,5 +1,3 @@
-//! Port of languages/plist/src/parser.zig.
-//!
 //! plist reader: parses Apple's XML property list format into the shared fig
 //! AST. Scope: the XML variant only (`<plist>…</plist>`) — old-style ASCII
 //! (NeXTSTEP/OpenStep `{ key = value; }`) and binary plist (`bplist00…`) are
@@ -18,20 +16,16 @@
 //!   real    := ("+"|"-")? digit+ ("." digit*)? (("e"|"E") ("+"|"-")? digit+)?
 //! ```
 //!
-//! Lexing is delegated entirely to the XML tokenizer (`kit::xml`) — it is
+//! Lexing is delegated entirely to the XML tokenizer (`fig_kit::xml`) — it is
 //! purely lexical (tag/name/text-run tokens, no semantics), so this reader
 //! shares it as-is rather than duplicating a scanner. Everything below is
 //! plist-specific: the DTD-aware grammar, alternating-pair dict parsing,
 //! numeric/boolean/date/data validation, and the AST shape.
 //!
-//! Data model (config-oriented, reader-only, much more direct than the
-//! generic XML reader's since plist's DTD gives every element a fixed,
-//! typed meaning — no attribute-folding, no `#text`, no repeated-child
-//! collapsing):
-//!   * `dict` → `mapping` (a real key/value mapping, not folded attributes).
-//!     A duplicate `<key>` follows plist's/`plutil`'s own last-wins
-//!     convention: the later value replaces the earlier one, kept at the
-//!     earlier key's position.
+//! Data model (plist's DTD gives every element a fixed, typed meaning):
+//!   * `dict` → `mapping` (a real key/value mapping). A duplicate `<key>`
+//!     follows plist's/`plutil`'s own last-wins convention: the later value
+//!     replaces the earlier one, kept at the earlier key's position.
 //!   * `array` → `sequence`.
 //!   * `string`/`integer`/`real`/`true`/`false` → the matching AST scalar.
 //!     `integer`/`real` text is trimmed of surrounding whitespace but
@@ -47,19 +41,17 @@
 //!     (the normal, Xcode/`plutil`-authored shape) or a bare OBJECT with no
 //!     `<plist>` wrapper at all — `plutil -lint` accepts both, so this reader
 //!     does too. Either way, the resulting AST root is just that object's own
-//!     node (a mapping/sequence/scalar) — unlike the generic XML reader,
-//!     there is no synthetic one-entry wrapper mapping, since plist objects
-//!     are already typed values, not anonymous elements needing a name.
+//!     node (a mapping/sequence/scalar), with no wrapper mapping around it.
 //!
 //! No attributes are recognized anywhere except an optional `version` on
 //! `<plist>` (ignored); any other attribute, anywhere, is `UnexpectedAttribute`.
 //!
-//! Errors (`ParseError`): `MissingRoot`, `MultipleRoots`, `UnexpectedText`,
+//! Errors: `MissingRoot`, `MultipleRoots`, `UnexpectedText`,
 //! `MismatchedTag`, `UnexpectedAttribute`, `UnknownElement`,
 //! `UnexpectedToken`, `DictKeyExpected`, `DictValueMissing`,
 //! `InvalidInteger`, `InvalidReal`, `InvalidDate`, `InvalidBoolean`,
 //! `InvalidBase64`, `NestedElementInScalar`, `UnsupportedEntity`, and the XML
-//! tokenizer's (`kit::xml`).
+//! tokenizer's (`fig_kit::xml`).
 
 use std::sync::Arc;
 
@@ -748,7 +740,7 @@ fn is_ascii_whitespace(c: u8) -> bool {
     c == b' ' || c == b'\t' || c == b'\r' || c == b'\n'
 }
 
-/// `std.mem.trim(u8, s, set)`.
+/// `s` without the leading and trailing bytes that are in `set`.
 fn trim<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     let start = s.iter().position(|c| !set.contains(c)).unwrap_or(s.len());
     let end = s.iter().rposition(|c| !set.contains(c)).map_or(start, |e| e + 1);
@@ -775,9 +767,6 @@ mod tests {
     fn key(k: &str) -> PathSegment<'_> {
         PathSegment::Key(k.as_bytes())
     }
-
-    // The Zig tests print through the JSON printer; here the tree is read
-    // directly.
 
     #[test]
     fn empty_dict() {

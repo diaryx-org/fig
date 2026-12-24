@@ -1,12 +1,9 @@
-//! Port of src/cli/fileio.zig.
-//!
 //! Low-level file/stdin plumbing shared by every CLI action: opening the
 //! target (or `-` for stdin), reading it whole, and the create/seed/rollback
 //! dance `set` uses when its target file doesn't exist yet.
 //!
-//! Also the standard streams as the CLI writes them: Zig's `std.Io.Terminal`
-//! (a writer plus a colour mode), which the Zig CLI builds over
-//! `stdioWriter`, is `Terminal` here.
+//! Also the standard streams as the CLI writes them: `Terminal`, a writer
+//! plus a colour mode.
 
 use std::fs::{File, OpenOptions};
 use std::io::{IsTerminal, Read, Seek, SeekFrom, Write};
@@ -16,7 +13,7 @@ use fig_core::{err, Error, Result};
 /// Currently, `fig` CLI only supports up to 10MB files.
 pub const MAX_SIZE: usize = 10 * 1024 * 1024;
 
-/// `std.Io.Dir.OpenFileOptions.Mode`.
+/// How `get_input` opens a file.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OpenMode {
     ReadOnly,
@@ -29,8 +26,7 @@ pub enum Input {
     File(File),
 }
 
-/// An `std::io::Error` as the Zig error name its `Io` call would have
-/// returned.
+/// An `std::io::Error` as one of fig's named errors.
 pub fn io_error(e: &std::io::Error) -> Error {
     use std::io::ErrorKind as K;
     match e.kind() {
@@ -77,9 +73,9 @@ pub fn get_input(file_path: Option<&str>, mode: OpenMode) -> Result<Input> {
 
 pub fn read_all(file: &mut Input) -> Result<Vec<u8>> {
     let mut out = Vec::new();
-    // Standard input takes the streaming path for the reason `stdio_reader`
-    // gives; a file this process opened is at offset 0 by construction, so it
-    // keeps the positional read.
+    // Standard input is read from where it stands, never rewound: its offset
+    // belongs to whoever opened the redirection. A file this process opened
+    // is read from its start.
     let r = match file {
         Input::Stdin => std::io::stdin().lock().take(MAX_SIZE as u64 + 1).read_to_end(&mut out),
         Input::File(f) => {
@@ -87,7 +83,7 @@ pub fn read_all(file: &mut Input) -> Result<Vec<u8>> {
             f.take(MAX_SIZE as u64 + 1).read_to_end(&mut out)
         }
     };
-    // Zig's reader reports every failed read as `ReadFailed`.
+    // Every failed read is `ReadFailed`, whatever the cause.
     r.map_err(|_| err!(ReadFailed))?;
     if out.len() > MAX_SIZE {
         return Err(err!(StreamTooLong));
@@ -96,8 +92,8 @@ pub fn read_all(file: &mut Input) -> Result<Vec<u8>> {
 }
 
 impl Input {
-    /// `writePositionalAll(bytes, 0)` then `setLength(bytes.len)`: replace the
-    /// file's whole content in place.
+    /// Replace the file's whole content in place: `bytes` from offset 0, then
+    /// the length cut to theirs.
     pub fn rewrite(&mut self, bytes: &[u8]) -> Result<()> {
         match self {
             Input::Stdin => Err(err!(NotOpenForWriting)),
@@ -140,10 +136,9 @@ pub fn delete_created_file(file_path: &str) {
     let _ = std::fs::remove_file(file_path);
 }
 
-// ── the standard streams (Zig's `std.Io.Terminal` over `stdioWriter`) ──────
+// ── the standard streams ────────────────────────────────────────────────────
 
-/// A colour `Terminal::set_color` writes (the members of Zig's
-/// `Io.Terminal.Color` the CLI uses).
+/// A colour `Terminal::set_color` writes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Color {
     Red,
@@ -153,7 +148,7 @@ pub enum Color {
     Reset,
 }
 
-/// `Io.Terminal.Mode`.
+/// Whether a `Terminal` writes colour escapes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Mode {
     NoColor,
@@ -161,9 +156,8 @@ pub enum Mode {
 }
 
 impl Mode {
-    /// Detect suitable TTY configuration for the stream `is_tty` says
-    /// about: `NO_COLOR` off, `CLICOLOR_FORCE` on, else whether it is a
-    /// terminal (`Io.Terminal.Mode.detect`).
+    /// Detect suitable TTY configuration for the stream `is_tty` says about:
+    /// `NO_COLOR` off, `CLICOLOR_FORCE` on, else whether it is a terminal.
     pub fn detect(is_tty: bool, no_color: bool, clicolor_force: bool) -> Mode {
         let force_color: Option<bool> = if no_color {
             Some(false)
@@ -197,12 +191,12 @@ pub enum Sink {
     Discard,
 }
 
-/// A writer that might support terminal escape codes (`std.Io.Terminal`).
+/// A writer that might support terminal escape codes.
 ///
 /// stdin/stdout/stderr are inherited file DESCRIPTIONS whose seek offset
 /// belongs to whoever opened the redirection; both streams here write with
 /// plain `write`, which respects and advances that shared offset, never
-/// positionally from byte 0 (Zig's `stdioWriter`, which explains why).
+/// positionally from byte 0, which would overwrite what is already there.
 pub struct Terminal {
     pub mode: Mode,
     sink: Sink,
@@ -254,7 +248,7 @@ impl Terminal {
         self.write_all(&[b])
     }
 
-    /// `splatByteAll`: `n` copies of `b`.
+    /// `n` copies of `b`.
     pub fn splat_byte_all(&mut self, b: u8, n: usize) -> Result<()> {
         self.write_all(&vec![b; n])
     }
@@ -296,8 +290,8 @@ impl Terminal {
     }
 }
 
-/// `std.process.exit`, with standard output's buffer written first — the
-/// Zig CLI flushes before every exit it takes.
+/// Exit with `code`, `std`'s standard output flushed first. A `Terminal`'s own
+/// buffer is not: the caller flushes that.
 pub fn exit(code: i32) -> ! {
     let _ = std::io::stdout().flush();
     std::process::exit(code)

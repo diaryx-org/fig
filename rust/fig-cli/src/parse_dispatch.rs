@@ -1,5 +1,3 @@
-//! Port of src/cli/parse_dispatch.zig.
-//!
 //! Content-based parsing shared by `get`/`fmt`/`convert`/`check`: mapping the
 //! CLI's `Format` (plus an optional `--spec` version) to the registered
 //! dialect that parses it, and `check`'s per-file validate-and-report entry
@@ -22,10 +20,8 @@ use crate::fileio::{self, Color, OpenMode, Terminal};
 use crate::types::{self, Format};
 use crate::{args, diag_report, gron, languages};
 
-/// The canonical oracle format is opt-in (the `canonical` feature, Zig's
-/// `-Dcanonical=true`) and otherwise compiled out of the CLI — but always
-/// present in a test build. Mirrors the `canonical_enabled` gate in Zig's
-/// `serialize.zig`.
+/// The canonical oracle format is opt-in (the `canonical` feature) and
+/// otherwise compiled out of the CLI — but always present in a test build.
 pub const CANONICAL_ENABLED: bool = cfg!(feature = "canonical") || cfg!(test);
 
 /// The dialect `--spec <version>` selects for `format`: the registered row
@@ -203,7 +199,7 @@ pub fn native_for_format(to: Format) -> Option<NativeKinds> {
 /// Print `ast` from `node_id` in the registered language `e` — the tail of
 /// `get`, `fmt` and `convert`: the lossy strips, read off the entry's own
 /// declarations (`caps.lossless` for the null strip, `max_mapping_depth` for
-/// the flat strip — both, when it declares both), then the vtable's `print`.
+/// the flat strip — both, when it declares both), then the language's `print`.
 /// `report_loss` warns about what the strips drop, from the same declarations.
 pub fn print_runtime(
     out: &mut Vec<u8>,
@@ -329,15 +325,13 @@ fn document_kind(ext: &str) -> Option<&'static str> {
     KINDS.iter().find(|k| ext.eq_ignore_ascii_case(k.0)).map(|k| k.1)
 }
 
-/// Sniff `content` with `Language.detect` and return what it inferred — the
-/// fallback when neither `--input` nor the file extension pinned the format.
-/// Errors (after a clear message) if nothing matches.
+/// Sniff `content` in `SNIFF_ORDER` and return what it inferred — the fallback
+/// when neither `--input` nor the file extension pinned the format. Errors
+/// (after a clear message) if nothing matches.
 ///
-/// A successful guess is logged at DEBUG level only, so a release build says
-/// nothing: `cat f | fig get - a` is a pipeline, and a note on stderr for
-/// every sniffed stdin is noise in it — as silent as a file whose extension
-/// resolved it. The guess matters only when it is wrong, and then the parse
-/// fails and says so.
+/// A successful guess is not reported: `cat f | fig get - a` is a pipeline,
+/// and a note on stderr for every sniffed stdin would be noise in it. The
+/// guess matters only when it is wrong, and then the parse fails and says so.
 pub fn resolve_format_from_content(content: &[u8], file_path: &str) -> Result<Format> {
     // A file whose extension belongs to a language fig ships but this build
     // leaves out is that language's, not whatever a sniff would make of it.

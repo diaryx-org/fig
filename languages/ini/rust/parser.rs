@@ -1,7 +1,5 @@
-//! Port of languages/ini/src/parser.zig.
-//!
-//! The parser turns an INI-formatted `&[u8]` into the node table fig hands
-//! it, a row per node (`RowWriter`, through `kit/flat_map.rs`).
+//! The parser turns an INI-formatted `&[u8]` into the node table fig hands it,
+//! a row per node (`RowWriter`, through `fig_kit::flat_map`).
 //!
 //! Shape: the root mapping holds any keys that appear before the first
 //! `[section]`, plus one child mapping per section (keyed by section name).
@@ -15,8 +13,8 @@
 //! A repeated `[section]` header reopens (merges into) the existing section
 //! rather than erroring — the common lenient behavior (git-config, many INI
 //! libraries). A repeated key anywhere silently keeps the LAST value at the
-//! FIRST-seen position (see `kit/flat_map.rs`'s `put_entry`) and raises a
-//! `duplicate_key`/`duplicate_section` warning — real, parseable content, but
+//! FIRST-seen position (see `flat_map::put_entry`) and raises a
+//! `DuplicateKey`/`DuplicateSection` warning — real, parseable content, but
 //! likely an authoring mistake, so it's a lint rather than a parse error.
 
 use std::sync::Arc;
@@ -33,7 +31,7 @@ use fig_kit::span::Span;
 use fig_kit::table::{self, Table};
 use fig_kit::{Error, Result};
 
-/// `ParseError`: the names the parser itself raises.
+/// The names the parser itself raises.
 pub const PARSE_ERRORS: &[&str] = &["UnexpectedToken", "InvalidKey", "DuplicateKey", "InvalidUtf8"];
 
 /// A long, teaching message for `code`.
@@ -214,17 +212,16 @@ struct Parser<'s, 't> {
     pending_leading: Vec<Comment<'s>>,
     // Every `[section]` header line is written as a region of the section's
     // node (`Document::regions_of`) — the one that created it and every
-    // REOPENING `[a]` in `[a]…[b]…[a]`. A section's node span anchors only
-    // its name token in the first header, so this is what lets the editor's
-    // region gather find every physical occurrence rather than just the
-    // first, the same fact fig's and TOML's parsers write for the same
-    // reason. Each header's name token is a mention of the section
-    // (`Document::mentions_of`).
+    // REOPENING `[a]` in `[a]…[b]…[a]`. A section's node span anchors only its
+    // name token in the first header, so this is what lets the editor's region
+    // gather find every physical occurrence rather than just the first, as
+    // with figl's and TOML's. Each header's name token is a mention of the
+    // section (`Document::mentions_of`).
     recover: bool,
     diagnostics: Vec<Diagnostic>,
     warnings: Vec<Warning>,
     /// Overrides the next diagnostic's offset/end when the cursor has already
-    /// scanned past the offending span — mirrors TOML's `Parser.failAt`/`failSpan`.
+    /// scanned past the offending span.
     fail_offset: Option<usize>,
     fail_end: Option<usize>,
 }
@@ -485,7 +482,7 @@ fn decode_value(raw: &[u8]) -> &[u8] {
     raw
 }
 
-/// Zig's `std.mem.trim`: `s` without any of `set` at either end.
+/// `s` without any of `set` at either end.
 fn trim<'a>(s: &'a [u8], set: &[u8]) -> &'a [u8] {
     let mut a = 0;
     let mut b = s.len();
@@ -536,8 +533,7 @@ mod tests {
 
     #[test]
     fn a_section_name_of_only_whitespace_is_an_empty_name_refused() {
-        // `[ ]` used to tokenize to an inverted span (trimmed from both ends
-        // independently), which read as garbage and crashed the printer.
+        // An all-blank name trims to an empty span, not an inverted one.
         for src in [&b"[ ]\n"[..], b"[\t]\n", b"a = 1\n[  ]\nb = 2\n"] {
             let mut report = Report::default();
             assert_eq!(err!(InvalidKey), parse_with_report(src, Type::Ini, &mut report).unwrap_err());

@@ -2,8 +2,7 @@
 // then the kit's (`kit/rules-bytes.js`), and then each language's own
 // package's module (`languages/<name>/` at the repository root).
 //
-// Builds `fig-capi` (fig's C ABI, in the Rust workspace at bindings/rust) for
-// wasm32, then base64-encodes the resulting reactor module into
+// Builds `fig-capi` (fig's C ABI, rust/fig-capi) for wasm32, then base64-encodes the resulting reactor module into
 // `src/wasm-bytes.ts`. Inlining (rather than shipping a separate `.wasm`)
 // keeps the published package a single JS payload that loads identically
 // under Node and every bundler, with no `fetch`/`fs` path to special-case.

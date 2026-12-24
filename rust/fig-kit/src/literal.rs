@@ -1,13 +1,12 @@
-//! Port of kit/src/literal.zig: the bare literal — what a value's unquoted
-//! text means when nothing else says: `null`, `true`/`false`, a number, a
-//! datetime, or else a string. One rule for the whole contract: the editor
-//! classifies a caller's value text by it (`lang.Literal`, which a value
-//! renderer is told), and figl reads its bare tokens by it.
+//! The bare literal — what a value's unquoted text means when nothing else
+//! says: `null`, `true`/`false`, a number, a datetime, or else a string. One
+//! rule for the whole contract: the editor classifies a caller's value text
+//! by it (`manifest::Literal`, which a value renderer is told), and figl
+//! reads its bare tokens by it.
 
 use super::{ascii, datetime};
 
-/// The result of sniffing a bare (unquoted, undelimited) token. Zig's `null_`
-/// is `Null`.
+/// The result of sniffing a bare (unquoted, undelimited) token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sniffed<'a> {
     Null,
@@ -47,7 +46,7 @@ pub fn sniff_bare(token: &[u8]) -> Sniffed<'_> {
     Sniffed::String
 }
 
-/// Zig's anonymous `enum { integer, float }` in `NumberResult`.
+/// Which number a `NumberResult` is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum NumberKind {
     Integer,
@@ -62,7 +61,7 @@ pub struct NumberResult<'a> {
 
 /// Scan a digit run at `start`: `pred` digits with optional `_` separators.
 /// Returns the index just past the run, or `None` if the run is empty or a
-/// separator is unanchored. The TOML parser's `validUnderscored` is the same
+/// separator is unanchored. The TOML parser's `valid_underscored` is the same
 /// rule, but *validates a known slice*; fig has to scan to a boundary because
 /// the `.`/`e` that ends a run is only found by walking the digits.
 fn scan_underscored(s: &[u8], start: usize, pred: fn(u8) -> bool) -> Option<usize> {

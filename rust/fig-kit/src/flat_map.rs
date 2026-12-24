@@ -1,9 +1,7 @@
-//! Port of kit/src/flat_map.zig.
-//!
 //! Shared "flat mapping" builder for line-oriented `key = value` formats —
 //! INI, dotenv, `.properties`. Each of those parsers needs exactly the glue
-//! TOML's parser hand-rolls for itself (`addNode`/`appendKeyValue`/
-//! `lookupChild`), minus everything TOML needs that they don't: dotted keys,
+//! TOML's parser hand-rolls for itself (`add_node`/`append_key_value`/
+//! `lookup_child`), minus everything TOML needs that they don't: dotted keys,
 //! arrays, inline tables, typed scalars. This module factors out the part
 //! that's actually identical — node allocation and "does this mapping
 //! already have a child keyed X" — so the parsers (and INI's one-level
@@ -65,7 +63,7 @@ pub enum DuplicatePolicy {
     Keep,
 }
 
-/// `DuplicateError`: the name `put_entry` refuses a repeat with under `Err`.
+/// The name `put_entry` refuses a repeat with under `Err`.
 pub const DUPLICATE_ERRORS: &[&str] = &["DuplicateKey"];
 
 /// What `put_entry` did with the entry: added it fresh, or met a repeat and
@@ -89,7 +87,7 @@ pub struct Put {
 /// Add (or, on a repeat with `Overwrite`, update) a `key = value` entry in
 /// mapping `map_id`. `key_id` must already be a string node (each caller
 /// adds it via its own `arena.add_node` so it can attach leading comments
-/// first, same as TOML's `appendKeyValue`).
+/// first, same as TOML's `append_key_value`).
 ///
 /// `Overwrite` keeps the FIRST-SEEN position but the LAST-ASSIGNED value —
 /// repointing the existing keyvalue node's `value` in place. The overwritten

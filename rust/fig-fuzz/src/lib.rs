@@ -153,10 +153,10 @@ pub fn detect_seeds() -> Vec<Vec<u8>> {
         b"[a.b]\nc.d = 1\n".to_vec(),
         "[".repeat(600).into_bytes(),
         "- ".repeat(600).into_bytes(),
-        // YAML once hung on a NUL after a flow `:`.
+        // A NUL after a flow `:`, a hang if a scanner does not consume it.
         b"{:\0".to_vec(),
         b"{a: 1, b:\0\0\0\0\0\0\0\x02*".to_vec(),
-        // ...and on a lone `\r` inside flow.
+        // The same of a lone `\r` inside flow.
         b"[O\r[O\r".to_vec(),
         b"{a:\r}".to_vec(),
     ];
@@ -181,15 +181,15 @@ pub fn canonical_seeds() -> Vec<Vec<u8>> {
         b"{\n  \"dt\": @offset_datetime \"1979-05-27T07:32:00Z\",\n  \"d\": @local_date \"1979-05-27\",\n  \"mode\": @enum_literal \"fast\",\n  \"ch\": @char_literal \"65\",\n  \"inf\": @number_special \"Infinity\"\n}".to_vec(),
         b"[&base { \"retries\": 3 }, *base, !!str \"tagged\"]".to_vec(),
         b"{\n  // leading\n  \"a\": /* block */ 1, // trailing\n  \"b\": [2 /* c3 */],\n  \"c\": {}, // on empty\n  // dangling\n}".to_vec(),
-        // A block comment after a multi-line root's close, which once printed
-        // beside its opening bracket and reparsed inside it.
+        // A block comment after a multi-line root's close, which must not print
+        // beside its opening bracket, where it would reparse inside it.
         b"{\n//\n}/**/".to_vec(),
         b"[\n// a\n] /* b */".to_vec(),
         // The same comment after a container written on one line, which prints
         // as a block all the same.
         b"[1]/**/".to_vec(),
         b"{\"\":[/**/]/**/}".to_vec(),
-        // A comment in an empty container used as a key, which printed nowhere.
+        // A comment in an empty container used as a key.
         b"{[//\n]:1}".to_vec(),
         format!("{}{}", "[".repeat(512), "]".repeat(512)).into_bytes(),
         format!("{}{}", "[".repeat(513), "]".repeat(513)).into_bytes(),

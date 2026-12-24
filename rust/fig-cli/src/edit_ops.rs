@@ -1,5 +1,3 @@
-//! Port of src/cli/edit_ops.zig.
-//!
 //! In-place editing plumbing shared by `replace`/`rename`/`set`/`insert`/`delete`/
 //! `comment`: the single span-splice path (`apply_edit`) behind every
 //! structural op, and the small helpers (value rendering, empty-document
@@ -317,10 +315,9 @@ pub struct Rendered {
 /// `text`/`op` with `value` rendered into `format` in place of the argument
 /// text: the edit's own text for `one`, each `SetSequence` item for `items`.
 /// The same for every format — a JSON file gets `5` for the number and
-/// `"hello"` for the string, where it used to get every argument quoted.
-/// A string `replace` or `set` becomes `ReplaceString` or `SetString`, so
-/// the string it replaces keeps its quote style; a `--raw` value is the
-/// user's own spelling, and stays as it is.
+/// `"hello"` for the string. A string `replace` or `set` becomes
+/// `ReplaceString` or `SetString`, so the string it replaces keeps its quote
+/// style; a `--raw` value is the user's own spelling, and stays as it is.
 pub fn render_edit(text: &[u8], value: &OpValue, op: &EditOp, format: Format, layout: Layout) -> Result<Rendered> {
     let text_out = match &value.one {
         Some(v) => value_arg::render(v, format, layout)?,
@@ -366,8 +363,8 @@ fn string_of(value: &OpValue) -> Option<Vec<u8>> {
 /// The minimal valid empty document for `format`, used to seed a file `set`
 /// creates from scratch before landing its first key. `None` means the format
 /// has no empty-document form to seed into, so a from-scratch `set` on it is
-/// refused before any file is created — the two non-`Language` projections,
-/// canonical and gron.
+/// refused before any file is created — as it is for canonical and gron, the
+/// two non-`Language` projections.
 ///
 /// Every seed comes from the format registry's `empty_doc_seed`.
 pub fn empty_doc_seed(format: Format) -> Option<&'static [u8]> {
@@ -434,9 +431,9 @@ pub fn route(file: &mut Input, format: Format, req: EditRequest<'_>) -> Result<O
 }
 
 // `FormatNotEditable` is the refusal for a language whose `caps.edit` is
-// false. No language in tree declares that any more, so the arm above is
-// unreachable in every shipped build; it stays because `caps.edit` is part
-// of the `Language` contract an out-of-tree format may write against.
+// false. No language in tree declares that, so only a configured helper or a
+// host's language reaches the arm above: `caps.edit` is part of the `Language`
+// contract an out-of-tree format may write against.
 
 /// Apply an in-place edit to `file` as `format`. The wrapper every writing
 /// action uses; see `route` for what it derives.

@@ -1,5 +1,3 @@
-//! Port of languages/nestedtext/src/edit.zig.
-//!
 //! NestedText-specific editing helpers for the editor.
 //!
 //! The generic span-splice engine lives in core's editor; this module holds
@@ -16,7 +14,7 @@
 //!      per physical line, at 4 extra spaces of indent (mirroring
 //!      `printer.rs`'s fixed `INDENT_WIDTH` — hardcoded like YAML/TOML's own
 //!      `col + 2`, not sniffed from the document). This also means `set`/
-//!      `replaceValAtPath` needs a real reframe (like YAML/fig's own): the
+//!      `replace_val_at_path` needs a real reframe (like YAML/fig's own): the
 //!      NEW value's shape can differ from the OLD one's (inline <-> nested),
 //!      so the whole `key`-to-value-end (or `-`-to-value-end) region gets
 //!      regenerated rather than splicing into the old value's slot.
@@ -34,15 +32,14 @@
 //!      records every item's `-` in `Document::marker_span`, and the engine's
 //!      block-sequence ops — append/prepend's prefix, remove and reorder's
 //!      block boundaries, the leading-comment ops when `path` ends in an
-//!      index — read it, so none of those is NestedText's any more. What is
-//!      still this module's is RENDERING: a same-line value versus a nested
-//!      `>`-block, which `render_item` and `render_tail` decide; the engine
-//!      reframes an item from its recorded `-` and an entry from its
-//!      recorded `:`.
+//!      index — read it. What this module does is RENDERING: a same-line
+//!      value versus a nested `>`-block, which `render_item` and
+//!      `render_tail` decide; the engine reframes an item from its recorded
+//!      `-` and an entry from its recorded `:`.
 //!
 //! An inline `{}`/`[]` container is a FLOW container to the engine, so an
 //! insert into one is the generic comma-aware splice (`{a: 1}`), using the
-//! `kv_sep` declared for exactly that. `set`'s auto-vivify still excludes
+//! `kv_sep` declared for exactly that. `set`'s auto-vivify excludes
 //! NestedText: its printer never writes the inline form, so a vivified
 //! ancestor would be a shape the format itself avoids.
 //!
@@ -60,7 +57,7 @@ use fig_kit::ast::NodeKind;
 use fig_kit::manifest::RenderRequest;
 use fig_kit::Result;
 
-/// The nesting step, as `mod.rs` declares it (`Syntax::indent_unit`) — the
+/// The nesting step, as `lib.rs` declares it (`Syntax::indent_unit`) — the
 /// same fixed step `printer.rs` writes. NestedText only requires a nested
 /// region's indent to be GREATER than its parent's, but this editor never
 /// sniffs the document's own convention, exactly as YAML's engine path does
@@ -155,7 +152,7 @@ fn append_root_block(out: &mut Vec<u8>, text: &[u8]) {
 }
 
 /// Whether `key` needs the `: key` multiline form instead of plain `key:` —
-/// ported verbatim from `printer.rs`'s `needs_multiline_key` so a freshly
+/// the same rule as `printer.rs`'s `needs_multiline_key`, so a freshly
 /// inserted/renamed key round-trips exactly the way the printer would have
 /// written it.
 fn needs_multiline_key(key: &[u8]) -> bool {
@@ -231,7 +228,7 @@ fn child_indent(indent: &[u8]) -> Vec<u8> {
 /// One block-mapping entry after its line's `indent`: `key:` plus the value
 /// tail, or the `: key` multiline form (per `needs_multiline_key`) over a
 /// value that is then always nested. Continuation lines sit at `indent` plus
-/// one `INDENT_UNIT`. No trailing newline. See the editor's `writeEntry`.
+/// one `INDENT_UNIT`. No trailing newline. See the editor's `write_entry`.
 pub fn render_entry(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<()> {
     let indent = r.indent;
     let key_text = r.key;
@@ -251,7 +248,7 @@ pub fn render_entry(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result
 
 /// One block-sequence item after its line's `indent`: `-` plus the value
 /// tail (same-line, or a nested `>`-block one `INDENT_UNIT` deeper). No
-/// trailing newline. See the editor's `writeItem`.
+/// trailing newline. See the editor's `write_item`.
 pub fn render_item(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<()> {
     let child = child_indent(r.indent);
     out.push(b'-');
@@ -267,7 +264,7 @@ pub fn render_item(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<
 /// DOCUMENT ROOT: a `>`-block at column 0, always nested, since a bare
 /// top-level scalar line has no grammar at all (see `parser.rs`: an
 /// unrecognized `Other` line at the top level is a parse error). No trailing
-/// newline. See the editor's `writeTail`.
+/// newline. See the editor's `write_tail`.
 pub fn render_tail(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<()> {
     let key_text = r.key;
     let value_text = r.value;
@@ -295,7 +292,7 @@ pub fn render_tail(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<
 /// would also have to relocate the value onto a nested line (multiline keys
 /// never have a same-line value), which is a value reframe this op doesn't
 /// attempt — delete and re-insert the entry instead. See the editor's
-/// `replaceKeyAtPath`.
+/// `replace_key_at_path`.
 pub fn render_key(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<()> {
     let indent = r.indent;
     let new_key = r.key;

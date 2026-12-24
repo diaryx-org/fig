@@ -1,8 +1,7 @@
-//! INI for [fig](https://docs.rs/fig): fig's own parser,
-//! printer and editing rules for the language, in pure Rust (this crate's modules, a
-//! port of the Zig in `src/`), registered with fig's core, which carries
-//! no language until a crate like this one registers it. Typed values go to and
-//! from it as they do with `serde_json`:
+//! INI for [fig](https://docs.rs/fig): fig's own parser, printer and editing
+//! rules for the language, in pure Rust, registered with fig's core, which
+//! carries no language until a crate like this one registers it. Typed values
+//! go to and from it as they do with `serde_json`:
 //!
 //! ```ignore
 //! let config: Config = fig_ini::from_str(input)?;
@@ -19,10 +18,6 @@
 //! crate is the language alone, on `fig-kit`: [`LANGUAGE`] and its modules,
 //! with no `fig` binding, for a program that registers it with `fig-core`
 //! itself, as fig's CLI does.
-//!
-//! # The language
-//!
-//! Port of languages/ini/src/ini.zig.
 
 pub mod tokenizer;
 pub mod parser;
@@ -47,7 +42,7 @@ pub enum Type {
 }
 
 impl Type {
-    /// The `Dialect` ordinal this is (Zig's enum order).
+    /// The `Dialect` ordinal this is.
     pub fn dialect(self) -> Dialect {
         self as Dialect
     }
@@ -61,7 +56,7 @@ impl Type {
     }
 }
 
-/// The INI language (Zig's `ini.Language`).
+/// The INI language.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Ini;
 
@@ -164,7 +159,7 @@ impl Language for Ini {
     }
 
     /// The dialect's splice printer for a value the editor splices, else its
-    /// document printer (`kit/contract.zig`'s `printWith`).
+    /// document printer.
     fn print(&self, dialect: Dialect, ast: &AST, options: &SerializeOptions, out: &mut Vec<u8>) -> Result<()> {
         type_of(dialect)?;
         if options.splice {
@@ -180,30 +175,23 @@ impl Language for Ini {
 
     // ── Editing ─────────────────────────────────────────────────────────────
     //
-    // No hooks. Every edit is the generic engine's, driven by `syntax` above:
-    // `insertKey` used to be hooked for one reason — to skip the flow sniff
-    // on a root whose first byte is a `[section]`'s bracket — and that is
-    // now `flow_containers = false` plus the engine's own rule that a
-    // section format's root is block (`editor.Editor.isFlowNode`).
+    // No hooks. Every edit is the generic engine's, driven by `syntax` above.
     //
-    // No delete/replace/move/reorder guards either: the engine's section rule
-    // covers them. A `[section]` is a section node (`Document::regions_of`)
-    // — its span is anchored at its first header's name token alone — and a
-    // section node cannot be line-spliced: `deleteKey`, `replaceValAtPath`,
-    // `moveKey` and `reorderKeys` refuse it (`CannotDeleteSection`, …) and
-    // point at the whole-container ops.
+    // A `[section]` is a section node (`Document::regions_of`) — its span is
+    // anchored at its first header's name token alone — and a section node
+    // cannot be line-spliced: `delete_key`, `replace_val_at_path`, `move_key`
+    // and `reorder_keys` refuse it (`CannotDeleteSection`, …) and point at the
+    // whole-container ops.
     //
     // ── Whole-container ops ─────────────────────────────────────────────────
     //
-    // All generic (see `editor.Editor`'s block of the same name). A reopened
-    // `[section]` is scattered through the file exactly as a TOML table or
-    // fig container is, and `deleteContainer`/`moveContainer`/
-    // `reorderContainers` derive its regions — every header occurrence plus
-    // its entries — from `Document::regions_of`, with no INI code at all. No
-    // `insertContainer` (INI cannot auto-vivify at all —
-    // `syntax().empty_map_literal` is None) and no `renameContainer` (a
-    // header's key is one tight span the generic `replaceKeyAtPath`
-    // rewrites, with no dotted descendants to follow).
+    // All generic. A reopened `[section]` is scattered through the file
+    // exactly as a TOML table or figl container is, and `delete_container`,
+    // `move_container` and `reorder_containers` derive its regions — every
+    // header occurrence plus its entries — from `Document::regions_of`;
+    // `rename_container` rewrites the name in each header
+    // (`Document::mentions_of`). `insert_container` is refused: `syntax`
+    // declares no `section_header` to write.
 }
 
 // ── the `fig` binding (its default `fig` feature) ──────────────────────────

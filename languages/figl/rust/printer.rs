@@ -1,5 +1,3 @@
-//! Port of languages/figl/src/printer.zig.
-//!
 //! fig authoring dialect printer — renders an AST in the `fig fmt` house
 //! style (DESIGN.md "What `fig fmt` normalizes"):
 //!
@@ -27,12 +25,11 @@
 //! Every emitted document parses back to the same AST (modulo comments, which
 //! DO round-trip).
 //!
-//! Errors (Zig's `Printer.Error`, less the writer's own): `UnresolvedAlias`,
-//! `NonStringKey`, `UnexpectedNodeKind`, `UnrepresentableRoot`, and
-//! `NonFiniteNumber` — an infinite or NaN float where no `: float =`
-//! annotation can go (a scalar fragment, or inside a flow container a
-//! fragment was asked to keep in flow). figl spells one only as `key: float =
-//! inf` (`-inf`, `nan`); bare, `inf` reads back as a string.
+//! Errors: `UnresolvedAlias`, `NonStringKey`, `UnexpectedNodeKind`,
+//! `UnrepresentableRoot`, and `NonFiniteNumber` — an infinite or NaN float
+//! where no `: float =` annotation can go (a scalar fragment, or inside a
+//! flow container a fragment was asked to keep in flow). figl spells one only
+//! as `key: float = inf` (`-inf`, `nan`); bare, `inf` reads back as a string.
 
 use std::cell::Cell;
 
@@ -1599,7 +1596,7 @@ fn flow_leading_bracket_bare(s: &[u8], compact: bool) -> bool {
     depth == 0
 }
 
-/// The index of `needle` in `hay` (`std.mem.indexOf`).
+/// The index of `needle` in `hay`.
 fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
     if needle.len() > hay.len() {
         return None;
@@ -1775,8 +1772,7 @@ mod tests {
             )
         , str(&out));
 
-        // Canonical (default) output is completely unchanged by the field's
-        // existence — the default still means zero-indent, markers-only output.
+        // Canonical (default) output is zero-indent, markers only.
         let mut out_plain = Vec::new();
         print(&mut out_plain, &ast, SerializeOptions::default()).unwrap();
         assert_eq!(
@@ -2136,7 +2132,7 @@ mod tests {
         expect_print("resolver = \"2\"\n", "resolver = '2'\n");
         // A value starting with `'` can't itself be bare (opens a committed string
         // form) and can't use the raw form either (§ 4.5: raw MUST NOT contain
-        // `'`) — falls back to escaped double-quotes, same as before this change.
+        // `'`) — falls back to escaped double-quotes.
         expect_print("s = \"'tis the season\"\n", "s = \"'tis the season\"\n");
 
         // A key containing a literal newline (unreachable from fig source — keys
@@ -2375,10 +2371,9 @@ mod tests {
         );
     }
 
-    // The comment went after the closing quotes, where neither the spec nor the
-    // editor looks for it. It prints on the opener line, as an entry's value at
-    // the root and nested, and as a sequence element; one the source wrote after
-    // the close moves there too.
+    // The comment prints on the opener line, where the spec and the editor
+    // look for it: as an entry's value at the root and nested, and as a
+    // sequence element. One the source wrote after the close moves there too.
     #[test]
     fn a_multi_line_string_s_trailing_comment_prints_on_its_opener_line() {
         expect_print("a = ''' # raw\nx\ny\n'''\nb = \"\"\" # escaped\n  has '''\n  more\n  \"\"\"\n",
@@ -2482,10 +2477,9 @@ mod tests {
 
 
 
-    /// Swap in a `: string` kind tag on `id` — simulates a string-type
-    /// assertion arriving from a surface fig itself can no longer produce for
-    /// this value (a YAML `!!str`, a builder API), so the printer's
-    /// drop-the-tag guard can be pinned.
+    /// Swap in a `: string` kind tag on `id`, which fig source cannot put on
+    /// this value but another surface can (a YAML `!!str`, a builder API), to
+    /// pin the printer's drop-the-tag guard.
     fn inject_string_tag(ast: &mut AST, id: NodeId) {
         ast.set_tag(id, Tag::Kind(KindTag::String)).unwrap();
     }

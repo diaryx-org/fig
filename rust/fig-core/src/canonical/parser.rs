@@ -1,8 +1,6 @@
-//! Port of src/canonical/parser.zig.
-//!
 //! The canonical-form parser: text → AST, the exact inverse of
-//! `canonical/printer.rs`. (This "canonical form" was formerly called "native";
-//! the human-facing `fig` authoring dialect is a separate surface — see languages/figl/DESIGN.md.)
+//! `canonical/printer.rs`. (The human-facing figl authoring dialect is a
+//! separate surface — see `languages/figl/DESIGN.md`.)
 //!
 //! Recursive-descent over the byte stream (the grammar is small enough that the
 //! token framework the format parsers share would be overkill). It writes
@@ -179,9 +177,10 @@ impl Parser {
             RowWriter::init(&mut self.t).anchor(id, &self.src[a..b], None)?;
         }
         if let Some((a, b)) = tag {
-            // Canonical is the exact-byte oracle: keep the tag VERBATIM in `.text`
-            // so its spelling round-trips (a `.kind` tag appears in canonical output
-            // only for a fig/builder-origin AST — see the printer).
+            // Canonical is the exact-byte oracle: keep the tag VERBATIM in
+            // `.text` so its spelling round-trips (a `.kind` tag appears in
+            // canonical output only for a figl/builder-origin AST — see the
+            // printer).
             RowWriter::init(&mut self.t).tag(id, Tag::Text(&self.src[a..b]), table::TAG_UNSTATED, true, None)?;
         }
         Ok(id)
@@ -658,12 +657,12 @@ impl Parser {
         self.claim_pending(id, table::COMMENT_DANGLING)
     }
 
-    /// After an element's value is parsed (and its leading claimed), consume an
-    /// optional same-line trailing comment plus the separator. Binds the trailing
-    /// comment to `trailing_target`. Returns true when the container closed (`close`
-    /// consumed), false when another element follows. The canonical native form
-    /// puts a trailing comment after the comma (`v, // c`); a last element carries
-    /// it directly (`v // c`).
+    /// After an element's value is parsed (and its leading claimed), consume
+    /// an optional same-line trailing comment plus the separator. Binds the
+    /// trailing comment to `trailing_target`. Returns true when the container
+    /// closed (`close` consumed), false when another element follows. The
+    /// canonical form puts a trailing comment after the comma (`v, // c`); a
+    /// last element carries it directly (`v // c`).
     fn finish_element(&mut self, close: u8, unclosed: Error, trailing_target: NodeId) -> Result<bool> {
         self.skip_inline();
         let mut had_comma = false;
@@ -716,9 +715,9 @@ fn trim(src: &[u8], mut from: usize, mut to: usize, set: &[u8]) -> (usize, usize
     (from, to)
 }
 
-/// Zig's `std.fmt.parseInt(u21, s, 16)`: an optional sign, hex digits with
-/// `_` allowed between them (not first or last), and a `-` only before a
-/// zero value.
+/// The hex digits of a `\u` escape: an optional sign, `_` allowed between
+/// digits (not first or last), and a `-` only before a zero value. `None` past
+/// 0x1FFFFF.
 fn zig_parse_hex(s: &[u8]) -> Option<u32> {
     let (neg, digits) = match s.first()? {
         b'+' => (false, &s[1..]),
@@ -863,10 +862,9 @@ mod tests {
         expect_round_trip(b"{\n  \"a\": 1\n  // dangling at end\n}");
     }
 
-    /// A block comment after a multi-line root's close is a bottom comment, as it
-    /// is after a nested container's: printed beside the opening bracket, it would
-    /// reparse as the first child's leading comment. The last input is the nightly
-    /// fuzz job's smallest failing input.
+    /// A block comment after a multi-line root's close is a bottom comment, as
+    /// it is after a nested container's: printed beside the opening bracket,
+    /// it would reparse as the first child's leading comment.
     #[test]
     fn a_block_comment_after_a_multi_line_roots_close_stays_at_its_bottom() {
         for input in [&b"{\n\"k\": 1\n} /* b */"[..], b"{\n// a\n} /* b */", b"[\n// a\n] /* b */", b"{\n//\n}/**/"] {
@@ -885,9 +883,8 @@ mod tests {
     }
 
     /// A container's source does not say where a block comment after its close
-    /// prints: one with a child or a dangling comment prints as a block, however
-    /// it was written, so the comment is a bottom comment there too. The last
-    /// input is the nightly fuzz job's smallest failing input.
+    /// prints: one with a child or a dangling comment prints as a block,
+    /// however it was written, so the comment is a bottom comment there too.
     #[test]
     fn a_block_comment_after_a_one_line_containers_close_stays_at_its_bottom() {
         for input in [
@@ -1062,7 +1059,7 @@ mod tests {
 
     #[test]
     fn a_unicode_escape_reads_as_zig_parse_int_does() {
-        // `std.fmt.parseInt` takes a sign and `_` between digits.
+        // A `\u` escape takes a sign and `_` between digits.
         assert_eq!(b"A", parse_abstract(b"\"\\u+041\"").unwrap().kind_of(0).as_string().unwrap());
         assert_eq!(b"A", parse_abstract(b"\"\\u0_41\"").unwrap().kind_of(0).as_string().unwrap());
         assert_eq!(err!(InvalidUnicodeEscape), parse_abstract(b"\"\\u_041\"").unwrap_err());

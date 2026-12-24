@@ -1,7 +1,7 @@
-// The JavaScript kit's rules, which answer through the Zig kit's
+// The JavaScript kit's rules, which answer through the Rust kit's
 // WebAssembly module (`kit/rules.js`): that the bridge carries each input
 // and answer whole, whatever its length or its characters. The rules
-// themselves are the Zig kit's, and its own tests hold them.
+// themselves are the Rust kit's, and its own tests hold them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 

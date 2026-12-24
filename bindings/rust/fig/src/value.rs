@@ -1092,7 +1092,7 @@ mod tests {
         assert_eq!(warns[0].note, "string");
     }
 
-    // A directly-constructed extended value serializes via the existing write ABI.
+    // A directly-constructed extended value serializes too.
     #[test]
     fn constructed_extended_serializes() {
         let v = Value::Map(vec![(
@@ -1256,8 +1256,8 @@ mod tests {
             Value::Int(255)
         );
 
-        // The shape that started this: a `build.zig.zon` fingerprint sits above
-        // `i64::MAX`, so it must widen to `Uint` rather than fail.
+        // A `build.zig.zon` fingerprint sits above `i64::MAX`, so it must widen
+        // to `Uint` rather than fail.
         assert_eq!(
             Value::parse_number("0xd4f24a95e29f7b74", false).unwrap(),
             Value::Uint(15_344_408_888_017_386_356)
@@ -1360,8 +1360,7 @@ mod tests {
         assert_eq!(u64::MAX.to_value(), Value::Uint(u64::MAX));
     }
 
-    // The parser has always produced `Int` for a small number; the constructors
-    // now agree with it.
+    // The parser produces `Int` for a small number, as the constructors do.
     #[test]
     fn parsed_and_constructed_integers_agree() {
         use crate::Document;

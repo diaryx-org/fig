@@ -7,13 +7,14 @@ part_of = [fig docs](docs.md)
 # Testing `fig`
 
 `fig`'s job is to read bytes it did not write, in eleven formats, without
-misreading them. Three layers guard that, in increasing order of paranoia:
+misreading them. Four layers guard that, in increasing order of paranoia:
 
 | Layer | Where | Asks |
 | --- | --- | --- |
 | Unit tests | `cargo test --workspace --all-features` | Does each piece do what it says? |
 | Conformance | [fig-conformance](https://github.com/diaryx-org/fig-conformance) | Do we agree with the format's own spec suite? |
 | Fuzzing | `cargo fuzz` in `fuzz/` | Is there *any* input that breaks us? |
+| Proofs | `cargo xtask proofs` | Can there be one, in the few functions everything rests on? |
 
 The unit tests run on every push, via `ship ci`. Fuzzing runs nightly —
 see [Fuzzing](#Fuzzing) for why it cannot sensibly run on a pull request.
@@ -54,6 +55,40 @@ Rust languages and the JavaScript languages in `@diaryx/fig` alike.
 There are parse suites (yaml-test-suite, toml-test, JSONTestSuite,
 json5-tests, the NestedText suite, plist and figl) and an edit suite for
 every format fig edits. Its README says how to run and record them.
+
+# Proofs
+
+Two small pieces of `fig` are proved with
+[Verus](https://github.com/verus-lang/verus), for every input there is:
+
+- **The check a parse's table passes** (`rust/fig-kit/src/ast/check.rs`),
+  whichever language filled it, one registered at runtime included. In a table
+  that passes, every parent precedes its children, each row's links are exactly
+  its first child and next sibling (so a walk ends and misses nothing), a
+  keyvalue has a key and a value, and every span and text of a row, anchor,
+  tag, marker, separator, region or mention lies in range.
+- **The editor's region cuts** (`rust/fig-core/src/editor/cut.rs`), under
+  every whole-container delete, move and reorder: a cut keeps exactly the bytes
+  no region covers, in order, and a move loses and doubles nothing, adding at
+  most the two newlines of a blank line.
+
+They do not prove that a parser read its format right, that the editor chose
+the right regions, or how a reorder joins the pieces it moves. Nor do they cover
+the ordering of a table's side lists, its comments and directives, or an AST
+built by `AST::own` or `AST::borrow`, which do not take this check. That the
+standard library's sort sorts is assumed.
+
+A function's contract is the `verus_spec` attribute above it, in terms the
+`proof` module of its file defines. All of it is behind `verus_keep_ghost`,
+a cfg only Verus sets, so an ordinary build has no trace of it and no
+dependency. When a change to such a function is refused, either the change is
+wrong or the contract is: fix whichever it is, and do not reach for `assume` or
+`external_body`. `cut.rs` is checked as a crate of its own, so it can use
+nothing else of `fig`'s.
+
+The `proofs` job of `ship ci` skips with a note where there is no Verus, as
+on the GitHub runners. `rust/xtask/src/proofs.rs` names the release they were
+last checked with.
 
 # Fuzzing
 

@@ -6,6 +6,7 @@
 mod abi;
 mod figl;
 mod npm;
+mod proofs;
 mod semver;
 mod vendor;
 mod version;
@@ -23,6 +24,7 @@ cargo xtask <task>
   abi-check       check the C ABI: fig.h against libfig's exports, the C and
                   C++ header probes, a C-hosted language, languages' own libraries
   semver-check    diff the C ABI against the last release tag and check the bump
+  proofs          check the proved code with Verus, skipped with a note without it
   sync-figl       regenerate the workflow files from their .figl sources
   check-figl      fail if a workflow file is stale against its .figl source
   npm-test <pkg>  build and test bindings/<pkg> (typescript or wasi), skipped
@@ -46,6 +48,7 @@ fn main() -> ExitCode {
         "vendor-check" => vendor::run(true),
         "abi-check" => abi::run(rest),
         "semver-check" => semver::run(rest),
+        "proofs" => proofs::run(),
         "sync-figl" => figl::run(false),
         "check-figl" => figl::run(true),
         "npm-test" => npm::run(rest),

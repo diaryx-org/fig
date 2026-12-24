@@ -27,15 +27,21 @@
 
 use std::sync::Arc;
 
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::{View as _, *};
+
 use crate::err;
 use crate::Result;
 
 /// No node, no offset: an absent parent, span or text.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const NONE: u32 = u32::MAX;
 
 /// A row's text: `len` bytes at `off` in the source, or — `len`'s high bit
 /// set — in the table's string buffer. `len == NONE` is no text at all,
 /// which is not the empty string.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(C)]
 pub struct Text {
@@ -49,6 +55,7 @@ impl Default for Text {
     }
 }
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl Text {
     pub const ABSENT: Text = Text { off: 0, len: NONE };
     pub const BUFFER_BIT: u32 = 1 << 31;
@@ -58,14 +65,19 @@ impl Text {
         Text { off: off as u32, len: len as u32 }
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(r =>
+        ensures r == (self.len == NONE),
+    ))]
     pub fn is_absent(self) -> bool {
         self.len == NONE
     }
 }
 
 /// `Row.kind`: a scalar kind, a container kind, or `EXT + ExtKind`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub struct Kind;
 
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 impl Kind {
     pub const NULL: u8 = 0;
     pub const FALSE: u8 = 1;
@@ -83,10 +95,14 @@ impl Kind {
     /// Whether a row of this kind carries text: a string's decoded bytes,
     /// a number's lexeme, an alias's anchor name, an extended scalar's
     /// payload.
+    #[cfg_attr(verus_keep_ghost, verus_spec)]
     pub fn has_text(k: u8) -> bool {
         k == Self::STRING || k == Self::INT || k == Self::FLOAT || k == Self::ALIAS || k >= Self::EXT
     }
 
+    #[cfg_attr(verus_keep_ghost, verus_spec(r =>
+        ensures r == (k == Self::SEQUENCE || k == Self::MAPPING || k == Self::KEYVALUE),
+    ))]
     pub fn is_container(k: u8) -> bool {
         k == Self::SEQUENCE || k == Self::MAPPING || k == Self::KEYVALUE
     }
@@ -94,11 +110,13 @@ impl Kind {
 
 /// `Row.flags`: a sequence with no delimiters, whose items run from its
 /// span's start to its end.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const ROW_OPEN: u8 = 1 << 0;
 
 /// One node. Row index is node id; rows are in pre-order, so a parent
 /// precedes its children, and a keyvalue's two children are its key and
 /// then its value.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Row {
@@ -151,6 +169,7 @@ macro_rules! fact {
 }
 
 /// An anchor defined on `node`, and where its `&name` is written.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Anchor {
@@ -177,12 +196,14 @@ pub const TAG_CUSTOM: u8 = 1;
 pub const TAG_NON_SPECIFIC: u8 = 2;
 /// A core type: `TAG_KIND + KindTag ordinal` (null, boolean, string,
 /// integer, float, sequence, mapping).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const TAG_KIND: u8 = 3;
 
 /// A tag on `node`: its text as written, for a language that re-emits it,
 /// what the language resolved it to (`TAG_*`), and whether the node's text
 /// agrees with that resolution (`!!int` on `1 - 3` does not). Where the
 /// `!tag` is written, or `NONE`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Tag {
@@ -203,6 +224,7 @@ fact!(Tag);
 
 /// A fact with a span: a block-sequence item's marker, a keyvalue's
 /// separator, a section's header line.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(C)]
 pub struct SpanFact {
@@ -214,6 +236,7 @@ fact!(SpanFact);
 
 /// The bytes a separated sequence writes between two items on one line,
 /// or absent for the dialect's `flow_entry_sep`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(C)]
 pub struct ItemSep {
@@ -230,6 +253,7 @@ pub const COMMENT_BLOCK: u8 = 1;
 
 /// A comment bound to `node`, in its `slot`, in source order within it; at
 /// most one trailing per node.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(C)]
 pub struct Comment {
@@ -243,12 +267,14 @@ fact!(Comment);
 pub const MENTION_HEADER: u8 = 0;
 pub const MENTION_ENTRY: u8 = 1;
 pub const MENTION_INDEX: u8 = 2;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const MENTION_APPEND: u8 = 3;
 
 /// A place a section node's name is written: a header line of its own, or
 /// its parent's entry line (a dotted key). Or a place a sequence item's
 /// path is written: its index (`MENTION_INDEX`), or the header that
 /// appended it (`MENTION_APPEND`). See `document::MentionKind`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(C)]
 pub struct Mention {
@@ -260,6 +286,7 @@ pub struct Mention {
 fact!(Mention);
 
 /// A tag-handle declaration of the document (YAML's `%TAG`).
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(C)]
 pub struct Directive {
@@ -274,6 +301,7 @@ pub const DIAGNOSTIC_WARNING: u8 = 1;
 /// leave the ones it found) or a warning (a lint on input that parses), its
 /// span — `end` may be `NONE` for a point — a sentence that says what is
 /// wrong and how to fix it, and a few words for the caret's label.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(C)]
 pub struct Diagnostic {
@@ -292,6 +320,7 @@ impl Default for Diagnostic {
 
 /// What a `print` is handed, and what any reader of a table reads: every
 /// list as a slice borrowing the table.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, Default)]
 pub struct View<'a> {
     pub source: &'a [u8],
@@ -478,6 +507,10 @@ impl Table {
 
 /// The bytes `t` names in `source` or `strings`, or `None` when it is absent
 /// or out of range.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r =>
+    ensures r is Some <==> proof::text_in(source@, strings@, t),
+))]
 pub fn view_text<'a>(source: &'a [u8], strings: &'a [u8], t: Text) -> Option<&'a [u8]> {
     if t.is_absent() {
         return None;
@@ -493,6 +526,28 @@ pub fn view_text<'a>(source: &'a [u8], strings: &'a [u8], t: Text) -> Option<&'a
         return None;
     }
     Some(&source[t.off as usize..t.off as usize + t.len as usize])
+}
+
+/// What the contracts above say. Compiled only by Verus.
+#[cfg(verus_keep_ghost)]
+pub mod proof {
+    use super::{Text, NONE};
+    use vstd::prelude::{View as _, *};
+
+    verus! {
+
+    /// `t` names bytes, and they lie in `source`, or in `strings` when its
+    /// high bit says so.
+    pub open spec fn text_in(source: Seq<u8>, strings: Seq<u8>, t: Text) -> bool {
+        &&& t.len != NONE
+        &&& if t.len & Text::BUFFER_BIT != 0 {
+            t.off + (t.len & !Text::BUFFER_BIT) <= strings.len()
+        } else {
+            t.off + t.len <= source.len()
+        }
+    }
+
+    }
 }
 
 #[cfg(test)]

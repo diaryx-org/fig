@@ -3,6 +3,16 @@
 //! [`Result`], [`err!`]). fig's core (`fig-core`, which re-exports this crate
 //! as `fig_core::kit`) and each language crate (`fig-json`, …) build on it;
 //! it depends on nothing.
+//!
+//! The check a parse's table passes (`ast/check.rs`) is proved with
+//! [Verus](https://github.com/verus-lang/verus), `cargo xtask proofs`; all of
+//! that is behind `verus_keep_ghost`, a cfg only Verus sets.
+
+#![cfg_attr(verus_keep_ghost, feature(proc_macro_hygiene, cfg_eval))]
+
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::*;
 
 pub mod error;
 

@@ -18,11 +18,13 @@
 //! sniffed.
 //!
 //! Downstream of the gather: coalescing regions, splicing them out, relocating
-//! them contiguously and reordering bundles of them.
+//! them contiguously and reordering bundles of them. The byte arithmetic of
+//! those is `cut.rs`, which is proved; here it meets the `Editor`.
 //!
 //! The editor-taking functions take the `Editor` itself; each uses only its
 //! `source` and `replace_at_span`.
 
+use super::cut;
 use super::splice::{self, comment_block_start, line_end_after, line_start_before, Comments};
 use super::Editor;
 use crate::kit::ast::{Node, NodeKind};
@@ -31,13 +33,7 @@ use crate::kit::manifest::Syntax;
 use crate::kit::span::Span;
 use crate::Result;
 
-/// A line-aligned source range `[start, end)` belonging to one logical
-/// container's subtree.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Region {
-    pub start: usize,
-    pub end: usize,
-}
+pub use super::cut::{normalize, Region};
 
 /// Full line-region of an in-container entry (`key = value`, possibly spanning
 /// several lines): its owned comment block through the newline ending its last
@@ -104,8 +100,7 @@ pub fn gather(parsed: &Document, source: &[u8], node: Node<'_>, comments: Commen
 pub fn gather_normalized(parsed: &Document, source: &[u8], node: Node<'_>, comments: Comments, merge_touching: bool) -> Vec<Region> {
     let mut regions = Vec::new();
     gather(parsed, source, node, comments, &mut regions);
-    let n = normalize(&mut regions, merge_touching);
-    regions.truncate(n);
+    normalize(&mut regions, merge_touching);
     regions
 }
 
@@ -120,68 +115,14 @@ pub fn extent_end(parsed: &Document, source: &[u8], node: Node<'_>, comments: Co
     }
 }
 
-/// Sort `regions` by start and coalesce them into a disjoint, ascending set in
-/// place; returns the coalesced count (the caller uses `regions[..n]`).
-///
-/// `merge_touching` decides whether two regions that meet exactly — one's
-/// `end` is the next's `start` — become one. False keeps each region's own
-/// start, for a caller that addresses it; a merged region hides it. A splice
-/// is insensitive to the choice, because a zero-width gap between touching
-/// regions copies nothing.
-pub fn normalize(regions: &mut [Region], merge_touching: bool) -> usize {
-    regions.sort_by_key(|r| r.start);
-    if regions.is_empty() {
-        return 0;
-    }
-    let mut w = 0usize;
-    for i in 1..regions.len() {
-        let r = regions[i];
-        let overlaps = if merge_touching { r.start <= regions[w].end } else { r.start < regions[w].end };
-        if overlaps {
-            regions[w].end = regions[w].end.max(r.end);
-        } else {
-            w += 1;
-            regions[w] = r;
-        }
-    }
-    w + 1
-}
-
 /// Rebuild the source with `regions` (disjoint, ascending) removed, in one
 /// `replace_at_span` so the reparse/rollback runs once. The whole of a
 /// delete-container op once the gather has run.
 pub fn splice_out(ed: &mut Editor<'_>, regions: &[Region]) -> Result<()> {
-    let source = &ed.source;
-    let mut out = Vec::with_capacity(source.len());
-    let mut pos = 0usize;
-    for r in regions {
-        out.extend_from_slice(&source[pos..r.start]);
-        pos = r.end;
-    }
-    out.extend_from_slice(&source[pos..]);
-    let len = source.len();
+    debug_assert!(regions.is_sorted_by_key(|r| r.start));
+    let out = cut::without(&ed.source, regions);
+    let len = ed.source.len();
     ed.replace_at_span(Span::new(0, len), &out)
-}
-
-/// Append `block` to `out` separated from any preceding content by exactly one
-/// blank line (two newlines). `block` is appended verbatim (it already ends in
-/// a newline). Used when relocating a container so it reads as its own section
-/// at the destination.
-pub fn append_with_blank_before(out: &mut Vec<u8>, block: &[u8]) {
-    if block.is_empty() {
-        return;
-    }
-    let n = out.len();
-    if n > 0 {
-        if n >= 2 && out[n - 1] == b'\n' && out[n - 2] == b'\n' {
-            // already a blank line
-        } else if out[n - 1] == b'\n' {
-            out.push(b'\n');
-        } else {
-            out.extend_from_slice(b"\n\n");
-        }
-    }
-    out.extend_from_slice(block);
 }
 
 /// Remove `used` (a container's gathered, normalized regions) from their
@@ -202,36 +143,9 @@ pub fn relocate(ed: &mut Editor<'_>, used: &[Region], dest_at: usize) -> Result<
             return Ok(());
         }
     }
-    let source = &ed.source;
-    let mut moved = Vec::new();
-    for r in used {
-        moved.extend_from_slice(&source[r.start..r.end]);
-    }
-
-    // Emit the kept source with `used` removed and `moved` spliced in at
-    // `dest_at`, in a single pass.
-    let mut out = Vec::with_capacity(source.len() + 2);
-    let mut inserted = false;
-    let mut pos = 0usize;
-    for r in used {
-        if !inserted && dest_at >= pos && dest_at <= r.start {
-            out.extend_from_slice(&source[pos..dest_at]);
-            append_with_blank_before(&mut out, &moved);
-            out.extend_from_slice(&source[dest_at..r.start]);
-            inserted = true;
-        } else {
-            out.extend_from_slice(&source[pos..r.start]);
-        }
-        pos = r.end;
-    }
-    if !inserted {
-        out.extend_from_slice(&source[pos..dest_at]);
-        append_with_blank_before(&mut out, &moved);
-        out.extend_from_slice(&source[dest_at..]);
-    } else {
-        out.extend_from_slice(&source[pos..]);
-    }
-    let len = source.len();
+    debug_assert!(used.is_sorted_by_key(|r| r.start));
+    let out = cut::relocated(&ed.source, used, dest_at);
+    let len = ed.source.len();
     ed.replace_at_span(Span::new(0, len), &out)
 }
 
@@ -248,28 +162,20 @@ pub fn reorder_bundles(ed: &mut Editor<'_>, used: &[Region], bundles: &[Vec<u8>]
     if used.is_empty() {
         return Ok(());
     }
+    debug_assert!(used.is_sorted_by_key(|r| r.start));
     let source = &ed.source;
+    let len = source.len();
     let anchor = used[0].start;
 
-    let mut out = Vec::with_capacity(source.len());
-    let mut pos = 0usize;
-    for r in used {
-        if anchor >= pos && anchor <= r.start {
-            out.extend_from_slice(&source[pos..anchor]);
-            for b in bundles {
-                splice::append_block_sep(&mut out, b, syn);
-                if !b.is_empty() && b[b.len() - 1] != b'\n' {
-                    out.push(b'\n');
-                }
-            }
-            out.extend_from_slice(&source[anchor..r.start]);
-        } else {
-            out.extend_from_slice(&source[pos..r.start]);
+    let mut out = Vec::with_capacity(len);
+    cut::select_into(&mut out, source, used, 0, anchor, false);
+    for b in bundles {
+        splice::append_block_sep(&mut out, b, syn);
+        if !b.is_empty() && b[b.len() - 1] != b'\n' {
+            out.push(b'\n');
         }
-        pos = r.end;
     }
-    out.extend_from_slice(&source[pos..]);
-    let len = source.len();
+    cut::select_into(&mut out, source, used, anchor, len, false);
     ed.replace_at_span(Span::new(0, len), &out)
 }
 
@@ -278,45 +184,13 @@ pub fn reorder_bundles(ed: &mut Editor<'_>, used: &[Region], bundles: &[Vec<u8>]
 /// body of a reorder: the caller gathers, this captures, `reorder_bundles`
 /// rewrites.
 pub fn capture_bundle(source: &[u8], regions: &[Region], all: &mut Vec<Region>) -> Vec<u8> {
-    let mut bytes = Vec::new();
-    for r in regions {
-        bytes.extend_from_slice(&source[r.start..r.end]);
-        all.push(*r);
-    }
-    bytes
+    all.extend_from_slice(regions);
+    cut::within(source, regions)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn normalize_sorts_and_coalesces() {
-        let mut r = vec![
-            Region { start: 10, end: 20 },
-            Region { start: 0, end: 5 },
-            Region { start: 5, end: 8 },
-            Region { start: 15, end: 25 },
-        ];
-        let n = normalize(&mut r, true);
-        assert_eq!(&[Region { start: 0, end: 8 }, Region { start: 10, end: 25 }], &r[..n]);
-        let mut r = vec![Region { start: 5, end: 8 }, Region { start: 0, end: 5 }];
-        assert_eq!(2, normalize(&mut r, false));
-        assert_eq!(0, normalize(&mut [], true));
-    }
-
-    #[test]
-    fn append_with_blank_before_leaves_exactly_one_blank_line() {
-        let mut out = b"a\n".to_vec();
-        append_with_blank_before(&mut out, b"b\n");
-        assert_eq!(b"a\n\nb\n", &out[..]);
-        let mut out = b"a".to_vec();
-        append_with_blank_before(&mut out, b"b\n");
-        assert_eq!(b"a\n\nb\n", &out[..]);
-        let mut out = b"a\n\n".to_vec();
-        append_with_blank_before(&mut out, b"b\n");
-        assert_eq!(b"a\n\nb\n", &out[..]);
-    }
 
     #[test]
     fn capture_bundle_records_its_regions() {

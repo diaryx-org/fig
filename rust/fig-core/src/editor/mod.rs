@@ -71,6 +71,7 @@
 //! `write_map_value`, `insert_block_key`, `gather_regions`,
 //! `section_extent_end`, and the free function `literal_of`.
 
+pub mod cut;
 pub mod regions;
 pub mod splice;
 
@@ -5235,10 +5236,10 @@ impl<'l> Editor<'l> {
             let used = self.gather_regions(&parsed, node, true);
             bundles.push(regions::capture_bundle(&self.source, &used, &mut all));
         }
-        let total = regions::normalize(&mut all, true);
+        regions::normalize(&mut all, true);
         let guard = self.guard_at(&parsed, parsed.ast.node(parsed.ast.root), Write::Regrouped)?;
         let syn = self.syntax();
-        regions::reorder_bundles(self, &all[..total], &bundles, &syn)?;
+        regions::reorder_bundles(self, &all, &bundles, &syn)?;
         self.reads_back(&guard)
     }
 

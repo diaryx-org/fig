@@ -5,6 +5,11 @@
 
 use core::fmt;
 
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::*;
+
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Error(pub &'static str);
 

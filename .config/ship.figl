@@ -115,6 +115,12 @@ job
 > > name = Test (default features)
 > > run = cargo test --quiet -p fig-kit -p fig-core -p fig-cli -p fig-capi -p fig-conform
 > *
+> > # Verus over the code that carries proofs (docs/testing.md). Skipped with a
+> > # note where there is no Verus, as on the workflow's runners.
+> > id = proofs
+> > name = Proofs
+> > run = cargo xtask proofs
+> *
 > > # The release guards.
 > > id = version
 > > name = Version check

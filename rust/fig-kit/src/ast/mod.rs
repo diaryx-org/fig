@@ -21,6 +21,7 @@
 //! `comments(id)` hands out `Comment`s borrowing the table.
 
 pub mod builder;
+mod check;
 pub mod options;
 pub mod reader;
 
@@ -29,6 +30,7 @@ use std::sync::Arc;
 
 use super::span::Span;
 use super::table::{self, Row, Table, NONE};
+use self::check::EXT_KINDS;
 use crate::err;
 use crate::Result;
 
@@ -488,7 +490,7 @@ impl AST {
     /// parent, a keyvalue without exactly a key and a value, a mapping child
     /// that is not a keyvalue, a scalar with children, a row with no span, a
     /// second root, a side fact naming no row, a text outside the source and
-    /// the buffer; `OutOfMemory`.
+    /// the buffer, no rows, or more than a `u32` names; `OutOfMemory`.
     pub fn adopt(source: Arc<[u8]>, t: &mut Table, spans_rule: Spans) -> Result<AST> {
         let keep = t.source.clone();
         let mut storage = std::mem::replace(t, Table::init(keep));
@@ -543,7 +545,7 @@ impl AST {
             if r.kind > table::Kind::ALIAS && r.kind < table::Kind::EXT {
                 return Err(err!(UnknownKind));
             }
-            if r.kind >= table::Kind::EXT && (r.kind - table::Kind::EXT) as usize >= EXT_KINDS {
+            if r.kind >= table::Kind::EXT && r.kind - table::Kind::EXT >= EXT_KINDS {
                 return Err(err!(UnknownKind));
             }
         }
@@ -665,9 +667,6 @@ impl AST {
     }
 }
 
-/// The number of `ExtKind`s.
-const EXT_KINDS: usize = ExtKind::ALL.len();
-
 /// Sort each side list by node, as the AST reads them. Single-valued facts
 /// keep the last stated for a node, as a later statement replaces an
 /// earlier; comments keep their order within a node and slot.
@@ -714,182 +713,12 @@ fn dedupe_last<T: table::Fact>(list: &mut Vec<T>) {
     list.truncate(w);
 }
 
-/// Check a parse's table and derive its child links, in place.
+/// Check a parse's table and derive its child links, in place; then put its
+/// side lists in node order.
 fn check(t: &mut Table, spans_rule: Spans) -> Result<()> {
-    use table::Kind as K;
-    // The empty document is spelled as one null row by the format; a table
-    // with no rows at all is refused as the ambiguity it is.
-    if t.rows.is_empty() {
-        return Err(err!(MalformedTable));
-    }
-    let source: &[u8] = &t.source;
-    let strings: &[u8] = &t.strings;
-    let rows = &mut t.rows;
-
-    // Rows: kinds, texts, spans, and the parent order — a parent precedes
-    // its child (pre-order) and only row 0 has none. Each child is linked
-    // after its parent's last, which `last` holds while the parent's
-    // subtree is being read.
-    let mut last = vec![NONE; rows.len()];
-    for i in 0..rows.len() {
-        let r = rows[i];
-        if i == 0 {
-            if r.parent != NONE {
-                return Err(err!(MalformedTable));
-            }
-        } else if r.parent == NONE || r.parent as usize >= i {
-            return Err(err!(MalformedTable));
-        }
-        if !(spans_rule == Spans::Absent && r.start == NONE) {
-            check_span(source, r.start, r.end)?;
-        }
-        if r.flags & !table::ROW_OPEN != 0 {
-            return Err(err!(MalformedTable));
-        }
-        if r.flags & table::ROW_OPEN != 0 && r.kind != K::SEQUENCE {
-            return Err(err!(MalformedTable));
-        }
-        match r.kind {
-            K::NULL | K::FALSE | K::TRUE | K::SEQUENCE | K::MAPPING | K::KEYVALUE => {}
-            K::INT | K::FLOAT | K::ALIAS => {
-                if table::view_text(source, strings, r.text).is_none() {
-                    return Err(err!(MalformedTable));
-                }
-            }
-            K::STRING => opt_text(source, strings, r.text)?,
-            k => {
-                if k < K::EXT || (k - K::EXT) as usize >= EXT_KINDS {
-                    return Err(err!(UnknownKind));
-                }
-                opt_text(source, strings, r.text)?;
-            }
-        }
-        rows[i].first_child = NONE;
-        rows[i].next_sibling = NONE;
-        if i == 0 {
-            continue;
-        }
-        let p = r.parent as usize;
-        let pk = rows[p].kind;
-        match pk {
-            K::SEQUENCE => {
-                if r.kind == K::KEYVALUE {
-                    return Err(err!(MalformedTable));
-                }
-            }
-            K::MAPPING => {
-                if r.kind != K::KEYVALUE {
-                    return Err(err!(MalformedTable));
-                }
-            }
-            K::KEYVALUE => {
-                if r.kind == K::KEYVALUE {
-                    return Err(err!(MalformedTable));
-                }
-            }
-            _ => return Err(err!(MalformedTable)),
-        }
-        if last[p] != NONE {
-            rows[last[p] as usize].next_sibling = i as u32;
-        } else {
-            rows[p].first_child = i as u32;
-        }
-        last[p] = i as u32;
-    }
-    // A keyvalue has exactly two children: its key, then its value.
-    for r in rows.iter() {
-        if r.kind != K::KEYVALUE {
-            continue;
-        }
-        if r.first_child == NONE {
-            return Err(err!(MalformedTable));
-        }
-        let v = rows[r.first_child as usize].next_sibling;
-        if v == NONE || rows[v as usize].next_sibling != NONE {
-            return Err(err!(MalformedTable));
-        }
-    }
-
-    // Side facts, each naming a row; spans in the source.
-    let n = rows.len() as u32;
-    let rows: &[Row] = rows;
-    for f in &t.anchors {
-        if f.node >= n || table::view_text(source, strings, f.name).is_none() {
-            return Err(err!(MalformedTable));
-        }
-        opt_span(source, f.start, f.end)?;
-    }
-    for f in &t.tags {
-        if f.node >= n {
-            return Err(err!(MalformedTable));
-        }
-        if f.resolved >= table::TAG_KIND {
-            if (f.resolved - table::TAG_KIND) as usize >= KindTag::ALL.len() {
-                return Err(err!(MalformedTable));
-            }
-        } else if table::view_text(source, strings, f.text).is_none() {
-            return Err(err!(MalformedTable));
-        }
-        opt_span(source, f.start, f.end)?;
-    }
-    for f in &t.markers {
-        if f.node >= n {
-            return Err(err!(MalformedTable));
-        }
-        check_span(source, f.start, f.end)?;
-    }
-    for f in &t.seps {
-        if f.node >= n {
-            return Err(err!(MalformedTable));
-        }
-        check_span(source, f.start, f.end)?;
-    }
-    for f in &t.item_seps {
-        if f.node >= n || rows[f.node as usize].kind != K::SEQUENCE {
-            return Err(err!(MalformedTable));
-        }
-        opt_text(source, strings, f.text)?;
-    }
-    for f in &t.regions {
-        if f.node >= n {
-            return Err(err!(MalformedTable));
-        }
-        check_span(source, f.start, f.end)?;
-    }
-    for f in &t.mentions {
-        if f.node >= n || f.kind > table::MENTION_APPEND {
-            return Err(err!(MalformedTable));
-        }
-        check_span(source, f.start, f.end)?;
-    }
+    check::check_rows(&t.source, &t.strings, &mut t.rows, spans_rule == Spans::Absent)?;
+    check::check_facts(&t.view())?;
     sort_facts(t);
-    Ok(())
-}
-
-/// `[start, end)` within `source`, required.
-fn check_span(source: &[u8], start: u32, end: u32) -> Result<()> {
-    if start == NONE || end == NONE || start > end || end as usize > source.len() {
-        return Err(err!(MalformedTable));
-    }
-    Ok(())
-}
-
-/// `[start, end)` within `source`, or both `NONE`.
-fn opt_span(source: &[u8], start: u32, end: u32) -> Result<()> {
-    if start == NONE && end == NONE {
-        return Ok(());
-    }
-    check_span(source, start, end)
-}
-
-/// A text that may be absent, but that names bytes in range if present.
-fn opt_text(source: &[u8], strings: &[u8], t: table::Text) -> Result<()> {
-    if t.is_absent() {
-        return Ok(());
-    }
-    if table::view_text(source, strings, t).is_none() {
-        return Err(err!(MalformedTable));
-    }
     Ok(())
 }
 

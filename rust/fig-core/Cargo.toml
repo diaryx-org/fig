@@ -32,3 +32,7 @@ fig-dotenv = { path = "../../languages/dotenv", default-features = false }
 fig-properties = { path = "../../languages/properties", default-features = false }
 fig-plist = { path = "../../languages/plist", default-features = false }
 fig-nestedtext = { path = "../../languages/nestedtext", default-features = false }
+
+# Set by Verus alone, over the proved code (`cargo xtask proofs`).
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(verus_keep_ghost)'] }

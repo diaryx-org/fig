@@ -38,6 +38,7 @@
 //! in `lib.rs`, so the generic leading and trailing comment ops write and
 //! strip it themselves. No plist branch needed for any of them.
 
+use super::printer::write_escaped;
 use super::Type;
 use fig_kit::err;
 use fig_kit::manifest::{Literal, RenderRequest};
@@ -77,26 +78,13 @@ fn wrap_text(out: &mut Vec<u8>, tag: &[u8], text: &[u8], escape: bool) {
     out.extend_from_slice(tag);
     out.push(b'>');
     if escape {
-        append_escaped(out, text);
+        write_escaped(out, text);
     } else {
         out.extend_from_slice(text);
     }
     out.extend_from_slice(b"</");
     out.extend_from_slice(tag);
     out.push(b'>');
-}
-
-/// Escape `&`/`<`/`>` in PCDATA content (mirrors the printer's
-/// `write_escaped`).
-fn append_escaped(out: &mut Vec<u8>, s: &[u8]) {
-    for &c in s {
-        match c {
-            b'&' => out.extend_from_slice(b"&amp;"),
-            b'<' => out.extend_from_slice(b"&lt;"),
-            b'>' => out.extend_from_slice(b"&gt;"),
-            _ => out.push(c),
-        }
-    }
 }
 
 // ── entry rendering ─────────────────────────────────────────────────────────
@@ -111,7 +99,7 @@ pub fn render_entry(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result
     let key = r.key;
     let rendered_value = r.value;
     out.extend_from_slice(b"<key>");
-    append_escaped(out, key);
+    write_escaped(out, key);
     out.extend_from_slice(b"</key>\n");
     out.extend_from_slice(indent);
     let mut lines = rendered_value.split(|&c| c == b'\n');
@@ -131,7 +119,7 @@ pub fn render_entry(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result
 /// editor's `replace_key_at_path`.
 pub fn render_key(_: Type, out: &mut Vec<u8>, r: &RenderRequest<'_>) -> Result<()> {
     out.extend_from_slice(b"<key>");
-    append_escaped(out, r.key);
+    write_escaped(out, r.key);
     out.extend_from_slice(b"</key>");
     Ok(())
 }

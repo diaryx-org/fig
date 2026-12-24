@@ -59,6 +59,11 @@ pub static LANGUAGE: NestedText = NestedText;
 
 /// What fig's contract harness round-trips and edits: a dict with a nested
 /// list.
+/// The nesting step, which the printer, the edit rules and `Syntax` all write.
+/// NestedText only asks that a nested region be indented further than its
+/// parent; fig writes this step whatever the document's own is.
+pub(crate) const INDENT_UNIT: &[u8] = b"    ";
+
 const SAMPLES: &[&[u8]] = &[b"a: 1\nb:\n  - x\n  - y\n"];
 
 /// Nested (dict/list) but deliberately untyped — every leaf is a string.
@@ -97,7 +102,7 @@ impl Language for NestedText {
     fn syntax(&self, _: Dialect) -> Syntax {
         Syntax {
             // Four-space nesting; an item is `- value`.
-            indent_unit: b"    ",
+            indent_unit: INDENT_UNIT,
             seq_item_marker: b"- ",
             ..Syntax::new(
                 // Joins INI: a `#` after a value on the SAME line is literal

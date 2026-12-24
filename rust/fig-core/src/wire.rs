@@ -662,10 +662,8 @@ pub struct ErrorInfo {
 }
 
 impl ErrorInfo {
-    const CAP: usize = 255;
-
     fn of(message: &[u8], offset: usize) -> ErrorInfo {
-        let n = message.len().min(Self::CAP);
+        let n = message.len().min(registry::MESSAGE_CAP);
         ErrorInfo { message: message[..n].to_vec(), byte_offset: offset, code: 0 }
     }
 
@@ -706,19 +704,14 @@ impl PrintOptions {
     }
 }
 
-/// The C `Refusal` codes a printer names, 1 to 9, as the errors `print`
-/// returns for them.
-const REFUSALS: [Error; 9] = [
-    err!(NullUnsupported),
-    err!(NonStringKey),
-    err!(UnrepresentableRoot),
-    err!(UnsupportedValue),
-    err!(InvalidKey),
-    err!(NonFiniteNumber),
-    err!(UnresolvedAlias),
-    err!(NestingTooDeep),
-    err!(UnexpectedNodeKind),
-];
+/// The error a printer's `Refusal` code names; `RuntimePrintFailed` for any
+/// other code.
+fn print_refusal(code: i32) -> Error {
+    match registry::PRINT_REFUSALS.get((code as usize).wrapping_sub(1)) {
+        Some(e) => *e,
+        None => err!(RuntimePrintFailed),
+    }
+}
 
 /// A parse that bypasses the wire (`crate::host::Parse`): the dialect's name,
 /// the input, the table to fill. On a refusal it returns the `ErrorInfo`.
@@ -1318,7 +1311,7 @@ impl Language for WireLanguage {
                 out.extend_from_slice(&bytes);
                 Ok(())
             }
-            Err(info) => Err(if info.code >= 1 && info.code <= 9 { REFUSALS[info.code as usize - 1] } else { err!(RuntimePrintFailed) }),
+            Err(info) => Err(print_refusal(info.code)),
         }
     }
 
@@ -1335,7 +1328,7 @@ impl Language for WireLanguage {
                 out.extend_from_slice(&bytes);
                 Ok(())
             }
-            Err(info) => Err(if info.code >= 1 && info.code <= 9 { REFUSALS[info.code as usize - 1] } else { err!(RuntimePrintFailed) }),
+            Err(info) => Err(print_refusal(info.code)),
         }
     }
 

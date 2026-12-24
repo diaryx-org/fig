@@ -183,11 +183,8 @@ pub enum Sink {
     /// Standard error, written as it comes: the CLI's log lines go there
     /// too, so nothing of it may sit in a buffer of its own.
     Stderr,
-    /// Kept, for a test to read.
-    #[allow(dead_code)]
-    Buffer,
     /// Thrown away.
-    #[allow(dead_code)]
+    #[cfg(test)]
     Discard,
 }
 
@@ -220,20 +217,15 @@ impl Terminal {
         Terminal::new(Sink::Stderr, mode)
     }
 
-    /// What a `Buffer` terminal holds.
-    #[allow(dead_code)]
-    pub fn written(&self) -> &[u8] {
-        &self.buf
-    }
-
     pub fn write_all(&mut self, bytes: &[u8]) -> Result<()> {
         match self.sink {
             Sink::Stderr => {
                 let mut e = std::io::stderr().lock();
                 e.write_all(bytes).map_err(|_| err!(WriteFailed))
             }
+            #[cfg(test)]
             Sink::Discard => Ok(()),
-            Sink::Stdout | Sink::Buffer => {
+            Sink::Stdout => {
                 self.buf.extend_from_slice(bytes);
                 Ok(())
             }

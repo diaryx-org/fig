@@ -12,7 +12,7 @@
 //!      non-empty and free of `\n` stays on the same line (`key: value` /
 //!      `- value`); empty or multi-line becomes a nested `>`-block, one line
 //!      per physical line, at 4 extra spaces of indent (mirroring
-//!      `printer.rs`'s fixed `INDENT_WIDTH` — hardcoded like YAML/TOML's own
+//!      `printer.rs`'s, by the one fixed `INDENT_UNIT` — hardcoded like YAML/TOML's own
 //!      `col + 2`, not sniffed from the document). This also means `set`/
 //!      `replace_val_at_path` needs a real reframe (like YAML/fig's own): the
 //!      NEW value's shape can differ from the OLD one's (inline <-> nested),
@@ -51,18 +51,12 @@
 //! containers can still be freely inserted-into/deleted-from/reordered).
 
 use super::parser;
-use super::Type;
+use super::printer::needs_multiline_key;
+use super::{Type, INDENT_UNIT};
 use fig_kit::err;
 use fig_kit::ast::NodeKind;
 use fig_kit::manifest::RenderRequest;
 use fig_kit::Result;
-
-/// The nesting step, as `lib.rs` declares it (`Syntax::indent_unit`) — the
-/// same fixed step `printer.rs` writes. NestedText only requires a nested
-/// region's indent to be GREATER than its parent's, but this editor never
-/// sniffs the document's own convention, exactly as YAML's engine path does
-/// not.
-const INDENT_UNIT: &[u8] = b"    ";
 
 // ── Value rendering ─────────────────────────────────────────────────────────
 
@@ -149,30 +143,6 @@ fn append_root_block(out: &mut Vec<u8>, text: &[u8]) {
             out.extend_from_slice(line);
         }
     }
-}
-
-/// Whether `key` needs the `: key` multiline form instead of plain `key:` —
-/// the same rule as `printer.rs`'s `needs_multiline_key`, so a freshly
-/// inserted/renamed key round-trips exactly the way the printer would have
-/// written it.
-fn needs_multiline_key(key: &[u8]) -> bool {
-    if key.is_empty() {
-        return true;
-    }
-    let c0 = key[0];
-    if c0 == b'#' || c0 == b'{' || c0 == b'[' || c0 == b' ' || c0 == b'\t' {
-        return true;
-    }
-    if (c0 == b'-' || c0 == b':' || c0 == b'>') && (key.len() == 1 || key[1] == b' ') {
-        return true;
-    }
-    if key.contains(&b'\n') {
-        return true;
-    }
-    if key.windows(2).any(|w| w == b": ") {
-        return true;
-    }
-    false
 }
 
 /// Append `key`'s multiline `: line` form (one `: line` — or bare `:` for an

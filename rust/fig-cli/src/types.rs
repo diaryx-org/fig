@@ -76,7 +76,7 @@ pub fn named(n: &str) -> Option<Format> {
 }
 
 /// `named(n)`, which the caller knows is registered — a test's format.
-#[allow(dead_code)]
+#[cfg(test)]
 pub fn must_named(n: &str) -> Format {
     named(n).unwrap()
 }

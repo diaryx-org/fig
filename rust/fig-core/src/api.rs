@@ -105,7 +105,7 @@ use crate::kit::language::{Caps, Dialect, DialectInfo, Language, ParseReport, Re
 use crate::kit::table::Table;
 use crate::lossless;
 use crate::materialize::{self, TagMode};
-use crate::registry::{self, Entry};
+use crate::registry::{self, Entry, MESSAGE_CAP};
 use crate::serialize::Target;
 use crate::{err, Error};
 
@@ -292,9 +292,6 @@ pub struct FigError {
     pub column: u32,
     pub message: Vec<u8>,
 }
-
-/// The C struct's message buffer, less its NUL.
-const MESSAGE_CAP: usize = 255;
 
 /// `status` with `message`, its location unknown.
 fn fill_error(status: Status, message: &[u8]) -> FigError {

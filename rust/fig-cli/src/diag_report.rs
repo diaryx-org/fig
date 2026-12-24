@@ -571,16 +571,7 @@ pub fn report_unwritable_value(term: &mut Terminal, file: &str, err: Error) -> !
     fileio::exit(1);
 }
 
-/// A scalar/null value reaching the fig printer as a document root has no
-/// authoring spelling there — print the teaching message and exit(1).
-#[allow(dead_code)]
-pub fn report_unrepresentable_root(term: &mut Terminal) -> ! {
-    let _ = term.write_str("error: a scalar value cannot be the root of a .figl document; use canonical form or another output format instead (see docs/spec.md § 2).\n");
-    let _ = term.flush();
-    fileio::exit(1);
-}
-
-/// Every OTHER way a printer can fail — a value/shape the target format has no
+/// Every way a printer can fail — a value/shape the target format has no
 /// spelling for at all (an array/nested table reaching INI/dotenv/`.properties`,
 /// a non-identifier dotenv key, a non-string mapping key reaching TOML/ZON,
 /// ...), and exit(1).

@@ -110,7 +110,7 @@ pub fn short_label(code: Error) -> &'static str {
 /// is correct for a plain token mismatch (the cursor hasn't advanced past the
 /// bad token yet). Sites where the cursor HAS already scanned past the real
 /// offender (a duplicate key/table noticed only after the rest of the line
-/// parsed) call `fail_at`/`fail_span` to pin the precise span instead.
+/// parsed) call `fail_span` to pin the precise span instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Diagnostic {
     pub code: Error,
@@ -271,10 +271,6 @@ struct TableMeta {
     explicit: bool,
     /// Created as the value of a dotted-key segment (`a.b = 1` makes `a`).
     dotted: bool,
-    /// Created only as an intermediate on a header path (`[a.b.c]` makes
-    /// `a`, `a.b`). May still be promoted to `explicit` by its own header.
-    #[allow(dead_code)]
-    implicit: bool,
     /// A sequence node created by `[[array.of.tables]]`. Only such sequences
     /// may be navigated into (last element) or extended; a static `= [...]`
     /// array has no meta and is therefore closed.
@@ -354,7 +350,7 @@ struct Parser<'t> {
     /// Authoring-time lints (none identified yet).
     warnings: Vec<Warning>,
     /// Overrides the next diagnostic's offset when the cursor has already scanned
-    /// past the token that actually offends (set via `fail_at`/`fail_span`,
+    /// past the token that actually offends (set via `fail_span`,
     /// cleared after each statement).
     fail_offset: Option<usize>,
     /// The offending span's end, paired with `fail_offset`.
@@ -437,14 +433,7 @@ impl<'t> Parser<'t> {
         Ok(true)
     }
 
-    /// Return `e` with the diagnostic caret pinned to `offset`.
-    #[allow(dead_code)]
-    fn fail_at(&mut self, offset: usize, e: Error) -> Error {
-        self.fail_offset = Some(offset);
-        e
-    }
-
-    /// Like `fail_at`, but also pins the offending token's end.
+    /// Return `e` with the diagnostic pinned to the token at `start..end`.
     fn fail_span(&mut self, start: usize, end: usize, e: Error) -> Error {
         self.fail_offset = Some(start);
         self.fail_end = Some(end);
@@ -482,7 +471,7 @@ impl<'t> Parser<'t> {
                     return Err(e); // never a document defect
                 }
                 // The cursor rests on the offending token by default;
-                // `fail_at`/`fail_span` sites override this, then it's
+                // `fail_span` sites override this, then it's
                 // cleared so it can't leak into a LATER error.
                 let offset = self.fail_offset.take().unwrap_or(self.peek().span.start);
                 let end = self.fail_end.take();
@@ -716,7 +705,9 @@ impl<'t> Parser<'t> {
                     Err(e) => return Err(self.fail_span(seg.span.start, seg.span.end, e)),
                 };
             } else {
-                cur = self.create_table(cur, seg, TableMeta { implicit: true, ..TableMeta::default() })?;
+                // An intermediate on a header path (`[a.b.c]` makes `a`,
+                // `a.b`), which its own header may still make `explicit`.
+                cur = self.create_table(cur, seg, TableMeta::default())?;
                 self.record_mention(cur, seg.span, MentionKind::Header)?;
             }
         }

@@ -103,6 +103,7 @@ use std::cell::RefCell;
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 
 use crate::err;
+use crate::error::Error;
 use crate::kit::ast::{NodeId, NodeKind, SerializeOptions, AST};
 use crate::kit::convert;
 use crate::kit::document::Document;
@@ -774,18 +775,19 @@ fn expect_regions_well_formed(doc: &Document, source: &[u8]) -> Result<()> {
 // THE LANGUAGE, THROUGH AN ENTRY
 // ============================================================================
 
-/// The error names a printer's refusal keeps across the C ABI, one per C
-/// `Refusal` code; any other is `RuntimePrintFailed`.
-const PRINT_REFUSALS: [&str; 9] = [
-    "NullUnsupported",
-    "NonStringKey",
-    "UnrepresentableRoot",
-    "UnsupportedValue",
-    "InvalidKey",
-    "NonFiniteNumber",
-    "UnresolvedAlias",
-    "NestingTooDeep",
-    "UnexpectedNodeKind",
+/// The errors a printer's refusal keeps across the C ABI and the wire, in the
+/// order of the C `Refusal` codes, which count from 1; any other is
+/// `RuntimePrintFailed`.
+pub(crate) const PRINT_REFUSALS: [Error; 9] = [
+    err!(NullUnsupported),
+    err!(NonStringKey),
+    err!(UnrepresentableRoot),
+    err!(UnsupportedValue),
+    err!(InvalidKey),
+    err!(NonFiniteNumber),
+    err!(UnresolvedAlias),
+    err!(NestingTooDeep),
+    err!(UnexpectedNodeKind),
 ];
 
 /// Print `ast` in the dialect `e` names.
@@ -827,13 +829,13 @@ pub fn print_node_with(e: &Entry, ast: &AST, root: NodeId, options: &SerializeOp
             out.extend_from_slice(&buf);
             Ok(())
         }
-        Err(err) if PRINT_REFUSALS.contains(&err.name()) => Err(err),
+        Err(err) if PRINT_REFUSALS.contains(&err) => Err(err),
         Err(_) => Err(err!(RuntimePrintFailed)),
     }
 }
 
-/// The C `ErrorInfo`'s message buffer, less its NUL.
-const MESSAGE_CAP: usize = 255;
+/// The message buffer of the C `ErrorInfo` and `FigError`, less its NUL.
+pub(crate) const MESSAGE_CAP: usize = 255;
 
 /// A parse through an entry, with what it left behind: the message of the most
 /// recent failure, and every diagnostic — the errors a failed parse left and

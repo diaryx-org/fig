@@ -32,11 +32,10 @@
 //!
 //! Errors: `NullUnsupported`, `NonStringKey`, `UnresolvedAlias`.
 
+use super::INDENT_UNIT;
 use fig_kit::err;
 use fig_kit::ast::{NodeId, NodeKind, SerializeOptions, AST};
 use fig_kit::Result;
-
-const INDENT_WIDTH: usize = 4;
 
 pub fn print(w: &mut Vec<u8>, ast: &AST, options: &SerializeOptions) -> Result<()> {
     print_at(w, ast, ast.root, options)
@@ -212,7 +211,7 @@ fn scalar_text(ast: &AST, id: NodeId) -> Result<&[u8]> {
 /// Whether `key` needs the `: key` multiline form instead of plain `key:` —
 /// forced whenever plain form would misparse or (for a leading space) be
 /// silently absorbed into indentation on reread. See the module doc comment.
-fn needs_multiline_key(key: &[u8]) -> bool {
+pub(crate) fn needs_multiline_key(key: &[u8]) -> bool {
     if key.is_empty() {
         return true;
     }
@@ -235,7 +234,9 @@ fn needs_multiline_key(key: &[u8]) -> bool {
 // ── Line writers ────────────────────────────────────────────────────────────
 
 fn write_indent(w: &mut Vec<u8>, depth: usize) {
-    w.resize(w.len() + depth * INDENT_WIDTH, b' ');
+    for _ in 0..depth {
+        w.extend_from_slice(INDENT_UNIT);
+    }
 }
 
 fn write_multiline_key_lines(w: &mut Vec<u8>, depth: usize, text: &[u8]) {

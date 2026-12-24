@@ -24,8 +24,6 @@ pub const ERRORS: &[&str] = &["NullUnsupported", "NonStringKey", "UnsupportedVal
 
 struct Ctx<'o> {
     w: &'o mut Vec<u8>,
-    #[allow(dead_code)]
-    opts: SerializeOptions,
 }
 
 impl Ctx<'_> {
@@ -64,15 +62,15 @@ impl Ctx<'_> {
 }
 
 /// `ast` from its root, as a `.properties` document, into `out`.
-pub fn print(out: &mut Vec<u8>, ast: &AST, options: &SerializeOptions) -> Result<()> {
-    print_from(out, ast, ast.root, options)
+pub fn print(out: &mut Vec<u8>, ast: &AST, _: &SerializeOptions) -> Result<()> {
+    print_from(out, ast, ast.root)
 }
 
 /// `print` with `root` as the document's root.
-fn print_from(out: &mut Vec<u8>, ast: &AST, root: NodeId, options: &SerializeOptions) -> Result<()> {
+fn print_from(out: &mut Vec<u8>, ast: &AST, root: NodeId) -> Result<()> {
     match ast.node(root).kind {
         NodeKind::Mapping(first) => {
-            let mut ctx = Ctx { w: out, opts: *options };
+            let mut ctx = Ctx { w: out };
             let mut cur = first;
             while let Some(id) = cur {
                 let kv = ast.node(id).kind.as_keyvalue().expect("a mapping's child is an entry");
@@ -91,10 +89,10 @@ fn print_from(out: &mut Vec<u8>, ast: &AST, root: NodeId, options: &SerializeOpt
 
 /// Print the subtree at `id` as a standalone fragment: a mapping prints as a
 /// full document rooted there, anything else prints as a bare value line.
-pub fn print_node(out: &mut Vec<u8>, ast: &AST, id: NodeId, depth: usize, options: &SerializeOptions) -> Result<()> {
+pub fn print_node(out: &mut Vec<u8>, ast: &AST, id: NodeId, depth: usize, _: &SerializeOptions) -> Result<()> {
     let _ = depth;
     match ast.node(id).kind {
-        NodeKind::Mapping(_) => print_from(out, ast, id, options),
+        NodeKind::Mapping(_) => print_from(out, ast, id),
         _ => {
             write_value(out, ast, id)?;
             out.push(b'\n');

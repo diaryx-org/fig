@@ -173,7 +173,7 @@ impl Printer<'_> {
 /// Escape `&`/`<`/`>` while copying `s` to `out` (plist text content is
 /// never inside an attribute value in this printer's own output, so `"`
 /// never needs escaping here).
-fn write_escaped(out: &mut Vec<u8>, s: &[u8]) {
+pub(crate) fn write_escaped(out: &mut Vec<u8>, s: &[u8]) {
     for &c in s {
         match c {
             b'&' => out.extend_from_slice(b"&amp;"),

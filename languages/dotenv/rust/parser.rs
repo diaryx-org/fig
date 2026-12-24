@@ -204,8 +204,6 @@ struct Parser<'s, 't> {
     recover: bool,
     diagnostics: Vec<Diagnostic>,
     warnings: Vec<Warning>,
-    fail_offset: Option<usize>,
-    fail_end: Option<usize>,
 }
 
 impl<'s, 't> Parser<'s, 't> {
@@ -222,8 +220,6 @@ impl<'s, 't> Parser<'s, 't> {
             recover,
             diagnostics: Vec::new(),
             warnings: Vec::new(),
-            fail_offset: None,
-            fail_end: None,
         }
     }
 
@@ -252,13 +248,6 @@ impl<'s, 't> Parser<'s, 't> {
         self.tokens.len() - 1
     }
 
-    #[allow(dead_code)]
-    fn fail_span(&mut self, start: usize, end: usize, e: Error) -> Error {
-        self.fail_offset = Some(start);
-        self.fail_end = Some(end);
-        e
-    }
-
     fn parse_once(&mut self, format: Type) -> Result<()> {
         self.version = format;
         let input = self.source;
@@ -285,11 +274,8 @@ impl<'s, 't> Parser<'s, 't> {
                 if e.is("OutOfMemory") {
                     return Err(e);
                 }
-                let offset = self.fail_offset.unwrap_or(self.peek().span.start);
-                let end = self.fail_end;
-                self.fail_offset = None;
-                self.fail_end = None;
-                self.diagnostics.push(Diagnostic { code: e, offset, end });
+                let offset = self.peek().span.start;
+                self.diagnostics.push(Diagnostic { code: e, offset, end: None });
                 if !self.recover {
                     return Err(e);
                 }

@@ -269,12 +269,6 @@ impl<'s, 't> Parser<'s, 't> {
         self.tokens.len() - 1
     }
 
-    #[allow(dead_code)]
-    fn fail_at(&mut self, offset: usize, e: Error) -> Error {
-        self.fail_offset = Some(offset);
-        e
-    }
-
     fn fail_span(&mut self, start: usize, end: usize, e: Error) -> Error {
         self.fail_offset = Some(start);
         self.fail_end = Some(end);

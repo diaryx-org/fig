@@ -125,8 +125,8 @@ pub fn serialize_node_with(ast: &AST, out: &mut Vec<u8>, target: &Target, id: No
         Target::Language(e) => registry::print_node_with(e, view, id, options, out).map_err(|e| match e.name() {
             // A writer reports its own allocation failure as `WriteFailed`.
             "OutOfMemory" | "WriteFailed" => err!(WriteFailed),
-            "NullUnsupported" | "NonStringKey" | "UnrepresentableRoot" | "UnsupportedValue" | "InvalidKey"
-            | "NonFiniteNumber" | "UnresolvedAlias" | "NestingTooDeep" | "UnexpectedNodeKind" | "FormatDisabled" => e,
+            "FormatDisabled" => e,
+            _ if registry::PRINT_REFUSALS.contains(&e) => e,
             _ => err!(PrintRefused),
         }),
     }

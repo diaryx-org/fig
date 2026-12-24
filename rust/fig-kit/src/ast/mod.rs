@@ -22,16 +22,20 @@
 
 pub mod builder;
 mod check;
+mod lists;
 pub mod options;
 pub mod reader;
 
 use std::borrow::Cow;
 use std::sync::Arc;
 
+#[cfg(verus_keep_ghost)]
+#[allow(unused_imports)]
+use vstd::prelude::verus_verify;
+
 use super::span::Span;
 use super::table::{self, Row, Table, NONE};
-use self::check::EXT_KINDS;
-use crate::err;
+use self::lists::{keep_last, sort_by};
 use crate::Result;
 
 pub use builder::{Builder, Entry};
@@ -43,6 +47,7 @@ pub type NodeId = u32;
 
 /// One run of `comment_list`: node `node`'s comments in `slot`,
 /// `comment_list[start..][..len]`. Sorted by `(node, slot)`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CommentRun {
     pub node: NodeId,
@@ -52,6 +57,7 @@ pub struct CommentRun {
 }
 
 /// A decoded comment: its text, by reference into the table, and style.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct DecodedComment {
     /// Absent reads as the empty text.
@@ -289,16 +295,7 @@ impl AST {
     /// The comments bound to `id`; empty for a node with none.
     pub fn comments(&self, id: NodeId) -> NodeComments<'_> {
         let runs = &self.comment_runs;
-        let mut lo = 0usize;
-        let mut hi = runs.len();
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            if runs[mid].node < id {
-                lo = mid + 1;
-            } else {
-                hi = mid;
-            }
-        }
+        let mut lo = lists::first_run(runs, id);
         let mut out = NodeComments::default();
         while lo < runs.len() && runs[lo].node == id {
             let r = runs[lo];
@@ -518,40 +515,14 @@ impl AST {
         Ok(ast)
     }
 
-    /// An AST over a table fig filled and linked — what a `print` is handed —
-    /// read as it stands, with no check of the parse's rules. Its lists
-    /// are copied.
+    /// An AST over the table a `print` is handed: rows with no spans, whose
+    /// texts are in the buffer. Its lists are copied. A host may hand over one
+    /// of its own making, so the copy passes the check a parse's does
+    /// (`adopt`, whose errors it gives), which derives the child links anew.
     pub fn borrow(source: Arc<[u8]>, v: &table::View<'_>) -> Result<AST> {
-        let rows = v.row_slice();
-        if rows.is_empty() {
-            return Err(err!(MalformedTable));
-        }
-        let n = rows.len() as u32;
-        for r in rows {
-            if r.first_child != NONE && r.first_child >= n {
-                return Err(err!(MalformedTable));
-            }
-            if r.next_sibling != NONE && r.next_sibling >= n {
-                return Err(err!(MalformedTable));
-            }
-            if r.parent != NONE && r.parent >= n {
-                return Err(err!(MalformedTable));
-            }
-            if r.kind == table::Kind::KEYVALUE
-                && (r.first_child == NONE || rows[r.first_child as usize].next_sibling == NONE)
-            {
-                return Err(err!(MalformedTable));
-            }
-            if r.kind > table::Kind::ALIAS && r.kind < table::Kind::EXT {
-                return Err(err!(UnknownKind));
-            }
-            if r.kind >= table::Kind::EXT && r.kind - table::Kind::EXT >= EXT_KINDS {
-                return Err(err!(UnknownKind));
-            }
-        }
-        let storage = Table {
+        let mut storage = Table {
             source,
-            rows: rows.to_vec(),
+            rows: v.rows.to_vec(),
             strings: v.strings.to_vec(),
             anchors: v.anchors.to_vec(),
             tags: v.tags.to_vec(),
@@ -564,61 +535,19 @@ impl AST {
             directives: v.directives.to_vec(),
             diagnostics: v.diagnostics.to_vec(),
         };
+        check(&mut storage, Spans::Absent)?;
         let mut ast = AST { root: 0, merge_key: None, storage, comment_runs: Vec::new(), comment_list: Vec::new() };
         ast.decode_lists()?;
         Ok(ast)
     }
 
-    /// Decode the comment and directive lists. Comments must be sorted by
-    /// node, and within a node by slot, keeping source order within a slot.
+    /// Decode the comment list and check the directives (`lists.rs`).
     fn decode_lists(&mut self) -> Result<()> {
-        let cs = &self.storage.comments;
-        let n = self.storage.rows.len();
-        if !cs.is_empty() {
-            let mut list: Vec<DecodedComment> = Vec::with_capacity(cs.len());
-            let mut runs: Vec<CommentRun> = Vec::new();
-            for (i, c) in cs.iter().enumerate() {
-                if c.node as usize >= n {
-                    return Err(err!(MalformedTable));
-                }
-                if !c.text.is_absent() && self.text_of(c.text).is_none() {
-                    return Err(err!(MalformedTable));
-                }
-                let style = match c.style {
-                    table::COMMENT_LINE => Style::Line,
-                    table::COMMENT_BLOCK => Style::Block,
-                    _ => return Err(err!(MalformedTable)),
-                };
-                list.push(DecodedComment { text: c.text, style });
-                if c.slot > table::COMMENT_DANGLING {
-                    return Err(err!(MalformedTable));
-                }
-                match runs.last_mut() {
-                    Some(last) if last.node == c.node && last.slot == c.slot => {
-                        // At most one trailing comment per node.
-                        if c.slot == table::COMMENT_TRAILING {
-                            return Err(err!(MalformedTable));
-                        }
-                        last.len += 1;
-                    }
-                    last => {
-                        if let Some(l) = last {
-                            if l.node > c.node || (l.node == c.node && l.slot > c.slot) {
-                                return Err(err!(MalformedTable));
-                            }
-                        }
-                        runs.push(CommentRun { node: c.node, slot: c.slot, start: i as u32, len: 1 });
-                    }
-                }
-            }
-            self.comment_runs = runs;
-            self.comment_list = list;
-        }
-        for d in &self.storage.directives {
-            if self.text_of(d.handle).is_none() || self.text_of(d.prefix).is_none() {
-                return Err(err!(MalformedTable));
-            }
-        }
+        let t = &self.storage;
+        let (list, runs) = lists::group_comments(&t.source, &t.strings, t.rows.len(), &t.comments)?;
+        lists::check_directives(&t.source, &t.strings, &t.directives)?;
+        self.comment_list = list;
+        self.comment_runs = runs;
         Ok(())
     }
 
@@ -671,46 +600,14 @@ impl AST {
 /// keep the last stated for a node, as a later statement replaces an
 /// earlier; comments keep their order within a node and slot.
 fn sort_facts(t: &mut Table) {
-    dedupe_last(&mut t.anchors);
-    dedupe_last(&mut t.tags);
-    dedupe_last(&mut t.markers);
-    dedupe_last(&mut t.seps);
-    dedupe_last(&mut t.item_seps);
+    keep_last(&mut t.anchors);
+    keep_last(&mut t.tags);
+    keep_last(&mut t.markers);
+    keep_last(&mut t.seps);
+    keep_last(&mut t.item_seps);
     sort_by(&mut t.regions, |x, y| x.node < y.node || (x.node == y.node && x.start < y.start));
     sort_by(&mut t.mentions, |x, y| x.node < y.node || (x.node == y.node && x.start < y.start));
     sort_by(&mut t.comments, |x, y| x.node < y.node || (x.node == y.node && x.slot < y.slot));
-}
-
-/// Stable-sort `items` by `lt`, unless it is sorted already.
-fn sort_by<T>(items: &mut [T], lt: impl Fn(&T, &T) -> bool) {
-    let sorted = items.windows(2).all(|w| !lt(&w[1], &w[0]));
-    if !sorted {
-        items.sort_by(|a, b| {
-            if lt(a, b) {
-                std::cmp::Ordering::Less
-            } else if lt(b, a) {
-                std::cmp::Ordering::Greater
-            } else {
-                std::cmp::Ordering::Equal
-            }
-        });
-    }
-}
-
-/// Sort a single-valued fact list by node, keeping the last fact stated
-/// for each node.
-fn dedupe_last<T: table::Fact>(list: &mut Vec<T>) {
-    sort_by(list, |x, y| x.node() < y.node());
-    let mut w = 0usize;
-    for i in 0..list.len() {
-        let f = list[i];
-        if i + 1 < list.len() && list[i + 1].node() == f.node() {
-            continue;
-        }
-        list[w] = f;
-        w += 1;
-    }
-    list.truncate(w);
 }
 
 /// Check a parse's table and derive its child links, in place; then put its
@@ -867,6 +764,7 @@ impl<'a> Tag<'a> {
 /// the requested form downgrades (a `Block` rendered to YAML/TOML becomes a
 /// run of `#` line comments). The ordinal is the table's
 /// `COMMENT_LINE`/`COMMENT_BLOCK`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Style {
     #[default]
@@ -1185,6 +1083,7 @@ impl Literal<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::err;
 
     #[test]
     fn adopt_a_parses_table_becomes_the_tree_linked_with_no_copy() {

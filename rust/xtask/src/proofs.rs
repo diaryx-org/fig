@@ -1,6 +1,6 @@
 //! `proofs`: [Verus](https://github.com/verus-lang/verus) over the code that
-//! carries proofs — the check a parse's table passes, in `fig-kit`, and the
-//! byte arithmetic of the editor's region splices, in `fig-core`.
+//! carries proofs — the check a table passes and its side lists, in `fig-kit`,
+//! and the byte arithmetic of the editor's region splices, in `fig-core`.
 //!
 //! The specifications sit beside the code they are of, behind
 //! `verus_keep_ghost`, a cfg only Verus sets, so an ordinary build compiles

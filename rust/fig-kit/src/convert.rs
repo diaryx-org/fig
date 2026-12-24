@@ -321,4 +321,56 @@ mod tests {
         let key = doc.ast.get_key_by_path(&[ast::PathSegment::Key(b"a")]).unwrap();
         assert_eq!(b"note", doc.ast.comments(key.id).leading[0].text);
     }
+
+    /// `{ "a": [1, "x"] }`, as a print is handed it.
+    fn printed() -> Table {
+        let mut b = Builder::init();
+        let one = b.add_int(1).unwrap();
+        let x = b.add_string(b"x").unwrap();
+        let seq = b.add_sequence(&[one, x]).unwrap();
+        let k = b.add_string(b"a").unwrap();
+        let root = b.add_mapping(&[Entry { key: k, value: seq }]).unwrap();
+        let ast = b.finish(root).unwrap();
+        document_to_table(&ast, ast.root).unwrap()
+    }
+
+    fn view(t: &Table) -> Result<Document> {
+        view_to_document(Arc::from(&b""[..]), &t.view())
+    }
+
+    /// The table a print is handed may be a host's own. One whose links lead
+    /// back would never be walked to its end.
+    #[test]
+    fn a_borrowed_table_cannot_send_a_walk_in_circles() {
+        let good = view(&printed()).unwrap();
+        let mut t = printed();
+        let last = t.rows.len() - 1;
+        t.rows[last].next_sibling = last as u32 - 1;
+        t.rows[0].first_child = 0;
+        // The links are fig's to derive, whatever the table says.
+        let doc = view(&t).unwrap();
+        assert!(doc.ast.same_tree(0, &good.ast, 0));
+        // The parents are what they are derived from.
+        for parent in [last as u32, table::NONE, 99] {
+            let mut t = printed();
+            t.rows[last].parent = parent;
+            assert_eq!("MalformedTable", view(&t).unwrap_err().name());
+        }
+    }
+
+    #[test]
+    fn a_borrowed_tables_side_facts_are_put_in_order_and_checked() {
+        let mut t = printed();
+        let name = t.add_string(b"n").unwrap();
+        let older = t.add_string(b"o").unwrap();
+        for (node, name) in [(3, older), (2, name), (3, name)] {
+            t.anchors.push(table::Anchor { node, name, ..Default::default() });
+        }
+        let doc = view(&t).unwrap();
+        // The last stated of a node stands.
+        assert_eq!(Some(&b"n"[..]), doc.ast.anchor_of(3));
+        assert_eq!(2, doc.ast.anchor_facts().len());
+        t.anchors.push(table::Anchor { node: 99, name, ..Default::default() });
+        assert_eq!("MalformedTable", view(&t).unwrap_err().name());
+    }
 }

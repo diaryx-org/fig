@@ -22,8 +22,8 @@
 //! only Verus sets, so an ordinary build sees plain Rust. `cargo xtask
 //! proofs` checks it.
 //!
-//! Not proved: `sort_facts`, which orders the side lists afterwards, and the
-//! comment and directive lists, which `AST::decode_lists` checks.
+//! The side lists are put in order, and the comments and directives checked,
+//! in `lists.rs`.
 
 #[cfg(verus_keep_ghost)]
 #[allow(unused_imports)]
@@ -335,7 +335,7 @@ fn opt_span(source: &[u8], start: u32, end: u32) -> Result<()> {
 #[cfg_attr(verus_keep_ghost, verus_spec(r =>
     ensures r is Ok ==> t.len == NONE || table::proof::text_in(source@, strings@, t),
 ))]
-fn opt_text(source: &[u8], strings: &[u8], t: table::Text) -> Result<()> {
+pub(super) fn opt_text(source: &[u8], strings: &[u8], t: table::Text) -> Result<()> {
     if t.is_absent() || table::view_text(source, strings, t).is_some() {
         return Ok(());
     }

@@ -149,18 +149,31 @@ impl Default for Row {
     }
 }
 
+#[cfg(verus_keep_ghost)]
+use proof::Named;
+/// What a `Fact` is before it has a method: under Verus, `proof::Named`, by
+/// which a contract says a fact's node.
+#[cfg(not(verus_keep_ghost))]
+use std::marker::Copy as Named;
+
 /// A side fact that names a row: what `fact_of` searches by.
-pub trait Fact: Copy {
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+pub trait Fact: Named {
+    #[cfg_attr(verus_keep_ghost, verus_spec(r => ensures r == self.of()))]
     fn node(&self) -> u32;
+    #[cfg_attr(verus_keep_ghost, verus_spec)]
     fn set_node(&mut self, node: u32);
 }
 
 macro_rules! fact {
     ($t:ty) => {
+        #[cfg_attr(verus_keep_ghost, verus_verify)]
         impl Fact for $t {
+            #[cfg_attr(verus_keep_ghost, verus_spec)]
             fn node(&self) -> u32 {
                 self.node
             }
+            #[cfg_attr(verus_keep_ghost, verus_spec)]
             fn set_node(&mut self, node: u32) {
                 self.node = node;
             }
@@ -246,9 +259,13 @@ pub struct ItemSep {
 fact!(ItemSep);
 
 pub const COMMENT_LEADING: u8 = 0;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const COMMENT_TRAILING: u8 = 1;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const COMMENT_DANGLING: u8 = 2;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const COMMENT_LINE: u8 = 0;
+#[cfg_attr(verus_keep_ghost, verus_verify)]
 pub const COMMENT_BLOCK: u8 = 1;
 
 /// A comment bound to `node`, in its `slot`, in source order within it; at
@@ -373,9 +390,22 @@ pub struct Facts {
 
 /// The first fact of `items` naming `node`, by binary search over a list in
 /// node order.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r =>
+    requires proof::in_order(items@),
+    ensures proof::first_of(items@, node, r),
+))]
 pub fn fact_of<F: Fact>(items: &[F], node: u32) -> Option<F> {
-    let mut lo = 0usize;
-    let mut hi = items.len();
+    let mut lo: usize = 0;
+    let mut hi: usize = items.len();
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            lo <= hi <= items@.len(),
+            proof::in_order(items@),
+            forall|i: int| 0 <= i < lo ==> (#[trigger] items@[i]).of() < node,
+            forall|i: int| hi <= i < items@.len() ==> (#[trigger] items@[i]).of() >= node,
+        decreases hi - lo,
+    ))]
     while lo < hi {
         let mid = lo + (hi - lo) / 2;
         if items[mid].node() < node {
@@ -531,7 +561,7 @@ pub fn view_text<'a>(source: &'a [u8], strings: &'a [u8], t: Text) -> Option<&'a
 /// What the contracts above say. Compiled only by Verus.
 #[cfg(verus_keep_ghost)]
 pub mod proof {
-    use super::{Text, NONE};
+    use super::{Anchor, Comment, Fact, ItemSep, Mention, SpanFact, Tag, Text, NONE};
     use vstd::prelude::{View as _, *};
 
     verus! {
@@ -544,6 +574,33 @@ pub mod proof {
             t.off + (t.len & !Text::BUFFER_BIT) <= strings.len()
         } else {
             t.off + t.len <= source.len()
+        }
+    }
+
+    /// What names a row.
+    pub trait Named: Copy {
+        spec fn of(&self) -> u32;
+    }
+
+    impl Named for Anchor { open spec fn of(&self) -> u32 { self.node } }
+    impl Named for Tag { open spec fn of(&self) -> u32 { self.node } }
+    impl Named for SpanFact { open spec fn of(&self) -> u32 { self.node } }
+    impl Named for ItemSep { open spec fn of(&self) -> u32 { self.node } }
+    impl Named for Comment { open spec fn of(&self) -> u32 { self.node } }
+    impl Named for Mention { open spec fn of(&self) -> u32 { self.node } }
+
+    /// In node order; a node may have more than one.
+    pub open spec fn in_order<F: Fact>(items: Seq<F>) -> bool {
+        forall|i: int, j: int| 0 <= i <= j < items.len() ==> (#[trigger] items[i]).of() <= (#[trigger] items[j]).of()
+    }
+
+    /// `found` is the first of `items` that names `node`, or `None` where
+    /// none does.
+    pub open spec fn first_of<F: Fact>(items: Seq<F>, node: u32, found: Option<F>) -> bool {
+        match found {
+            Some(f) => exists|i: int| 0 <= i < items.len() && #[trigger] items[i] == f && items[i].of() == node
+                && forall|j: int| 0 <= j < i ==> (#[trigger] items[j]).of() != node,
+            None => forall|i: int| 0 <= i < items.len() ==> (#[trigger] items[i]).of() != node,
         }
     }
 

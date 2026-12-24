@@ -11,6 +11,8 @@
 //!   * `relocated` is those bytes with the covered ones, together and in
 //!     order, at the destination: nothing is lost and nothing written twice
 //!     but the newlines that make a blank line.
+//!   * `edited` is the bytes neither a region nor a rewrite names, with each
+//!     rewrite's text, once, where its bytes were.
 //!
 //! The code that runs is the code that is proved. A function's contract is
 //! its `verus_spec` attribute, and the words the contracts are written in are
@@ -309,11 +311,105 @@ pub fn relocated(source: &[u8], used: &[Region], dest_at: usize) -> Vec<u8> {
     out
 }
 
+/// `text` over the source range `[start, end)`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[derive(Debug, Clone, Copy)]
+pub struct Rewrite<'t> {
+    pub start: usize,
+    pub end: usize,
+    pub text: &'t [u8],
+}
+
+/// Whether any of `regions` covers position `p`.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r =>
+    ensures r == proof::covered(regions@, p as int),
+))]
+fn covers(regions: &[Region], p: usize) -> bool {
+    let mut i: usize = 0;
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            i <= regions@.len(),
+            forall|j: int| 0 <= j < i ==> !proof::holds(#[trigger] regions@[j], p as int),
+        decreases regions@.len() - i,
+    ))]
+    while i < regions.len() {
+        if regions[i].start <= p && p < regions[i].end {
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                assert(proof::holds(regions@[i as int], p as int));
+            }
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// `source` with `removed`, in order of their starts, cut out, and each of
+/// `rewrites`, in order of theirs, written over its range. One that starts
+/// inside a removed region goes with it, and one that starts inside the
+/// rewrite before it is passed over.
+#[cfg_attr(verus_keep_ghost, verus_verify)]
+#[cfg_attr(verus_keep_ghost, verus_spec(r =>
+    requires
+        proof::sorted(removed@),
+        proof::fit(rewrites@, source@.len() as int),
+    ensures
+        r@ == proof::rewritten(source@, removed@, rewrites@, 0),
+))]
+pub fn edited(source: &[u8], removed: &[Region], rewrites: &[Rewrite<'_>]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(source.len());
+    let mut pos: usize = 0;
+    let mut i: usize = 0;
+    #[cfg(verus_keep_ghost)]
+    proof! {
+        assert(rewrites@.skip(0) =~= rewrites@);
+        assert(out@ + proof::rewritten(source@, removed@, rewrites@, 0) =~= proof::rewritten(source@, removed@, rewrites@, 0));
+    }
+    #[cfg_attr(verus_keep_ghost, verus_spec(
+        invariant
+            pos <= source@.len(),
+            i <= rewrites@.len(),
+            proof::sorted(removed@),
+            proof::fit(rewrites@, source@.len() as int),
+            out@ + proof::rewritten(source@, removed@, rewrites@.skip(i as int), pos as int)
+                == proof::rewritten(source@, removed@, rewrites@, 0),
+        decreases rewrites@.len() - i,
+    ))]
+    while i < rewrites.len() {
+        let e = rewrites[i];
+        #[cfg(verus_keep_ghost)]
+        proof_decl! {
+            let ghost before = out@;
+            let ghost left = rewrites@.skip(i as int);
+        }
+        #[cfg(verus_keep_ghost)]
+        proof! {
+            assert(left[0] == e);
+            assert(left.drop_first() =~= rewrites@.skip(i + 1));
+        }
+        if e.start >= pos && !covers(removed, e.start) {
+            select_into(&mut out, source, removed, pos, e.start, false);
+            out.extend_from_slice(e.text);
+            #[cfg(verus_keep_ghost)]
+            proof! {
+                let rest = proof::rewritten(source@, removed@, rewrites@.skip(i + 1), e.end as int);
+                assert(out@ + rest =~= before + proof::rewritten(source@, removed@, left, pos as int));
+            }
+            pos = e.end;
+        }
+        i += 1;
+    }
+    select_into(&mut out, source, removed, pos, source.len(), false);
+    out
+}
+
 /// What the contracts above say, and the laws that follow from it. Compiled
 /// only by Verus.
 #[cfg(verus_keep_ghost)]
 pub mod proof {
-    use super::Region;
+    use super::{Region, Rewrite};
     use vstd::prelude::*;
 
     verus! {
@@ -385,6 +481,58 @@ pub mod proof {
         before + blank_between(before, block) + block + select(s, regions, dest, s.len() as int, false)
     }
 
+    /// Whether each rewrite is of a range of a source `len` long.
+    pub open spec fn fit(rewrites: Seq<Rewrite<'_>>, len: int) -> bool {
+        forall|i: int| 0 <= i < rewrites.len() ==> (#[trigger] rewrites[i]).start <= rewrites[i].end <= len
+    }
+
+    /// Whether `e` is made, when the source up to `from` is already written:
+    /// it starts at or after there, and no removed region covers its start.
+    pub open spec fn made(removed: Seq<Region>, e: Rewrite<'_>, from: int) -> bool {
+        from <= e.start && !covered(removed, e.start as int)
+    }
+
+    /// `s` from `from` on, without `removed` and with `rewrites` made.
+    pub open spec fn rewritten(s: Seq<u8>, removed: Seq<Region>, rewrites: Seq<Rewrite<'_>>, from: int) -> Seq<u8>
+        decreases rewrites.len(),
+    {
+        if rewrites.len() == 0 {
+            select(s, removed, from, s.len() as int, false)
+        } else if made(removed, rewrites[0], from) {
+            select(s, removed, from, rewrites[0].start as int, false) + rewrites[0].text@
+                + rewritten(s, removed, rewrites.drop_first(), rewrites[0].end as int)
+        } else {
+            rewritten(s, removed, rewrites.drop_first(), from)
+        }
+    }
+
+    /// `removed`, and the range of each rewrite that is made.
+    pub open spec fn named(removed: Seq<Region>, rewrites: Seq<Rewrite<'_>>, from: int) -> Seq<Region>
+        decreases rewrites.len(),
+    {
+        if rewrites.len() == 0 {
+            removed
+        } else if made(removed, rewrites[0], from) {
+            named(removed, rewrites.drop_first(), rewrites[0].end as int)
+                .push(Region { start: rewrites[0].start, end: rewrites[0].end })
+        } else {
+            named(removed, rewrites.drop_first(), from)
+        }
+    }
+
+    /// The text of each rewrite that is made, one after another.
+    pub open spec fn written(removed: Seq<Region>, rewrites: Seq<Rewrite<'_>>, from: int) -> Seq<u8>
+        decreases rewrites.len(),
+    {
+        if rewrites.len() == 0 {
+            Seq::empty()
+        } else if made(removed, rewrites[0], from) {
+            rewrites[0].text@ + written(removed, rewrites.drop_first(), rewrites[0].end as int)
+        } else {
+            written(removed, rewrites.drop_first(), from)
+        }
+    }
+
     // ── Laws ────────────────────────────────────────────────────────────────
 
     /// **Nothing is lost and nothing is doubled.** The bytes kept and the
@@ -430,6 +578,16 @@ pub mod proof {
         if to > from {
             lemma_only_coverage_matters(s, a, b, from, to - 1, inside);
         }
+    }
+
+    /// **Only what is named changes.** An edited source is the bytes that
+    /// neither a removed region nor a rewrite covers, and the rewrites' texts.
+    pub proof fn lemma_only_what_is_named_changes(s: Seq<u8>, removed: Seq<Region>, rewrites: Seq<Rewrite<'_>>)
+        requires fit(rewrites, s.len() as int),
+        ensures rewritten(s, removed, rewrites, 0).to_multiset()
+            == kept(s, named(removed, rewrites, 0)).to_multiset().add(written(removed, rewrites, 0).to_multiset()),
+    {
+        lemma_rewritten_from(s, removed, rewrites, 0);
     }
 
     // ── Steps ───────────────────────────────────────────────────────────────
@@ -484,6 +642,107 @@ pub mod proof {
         }
         assert(select(s, regions, from, to, inside) =~= select(s, regions, from, pos, inside)
             + if cover == inside { s.subrange(pos, to) } else { Seq::empty() });
+    }
+
+    /// Regions that cover the same of `[from, to)` select the same from it.
+    proof fn lemma_select_same(s: Seq<u8>, a: Seq<Region>, b: Seq<Region>, from: int, to: int, inside: bool)
+        requires forall|p: int| from <= p < to ==> covered(a, p) == covered(b, p),
+        ensures select(s, a, from, to, inside) == select(s, b, from, to, inside),
+        decreases to - from,
+    {
+        if to > from {
+            lemma_select_same(s, a, b, from, to - 1, inside);
+        }
+    }
+
+    /// Ahead of where the rewrites begin, only a removed region covers.
+    proof fn lemma_named_ahead(removed: Seq<Region>, rewrites: Seq<Rewrite<'_>>, from: int, len: int)
+        requires fit(rewrites, len),
+        ensures forall|p: int| p < from ==> #[trigger] covered(named(removed, rewrites, from), p) == covered(removed, p),
+        decreases rewrites.len(),
+    {
+        if rewrites.len() > 0 {
+            let e = rewrites[0];
+            let rest = rewrites.drop_first();
+            assert(fit(rest, len)) by {
+                assert forall|i: int| 0 <= i < rest.len() implies (#[trigger] rest[i]).start <= rest[i].end <= len by {
+                    assert(rest[i] == rewrites[i + 1]);
+                }
+            }
+            if made(removed, e, from) {
+                lemma_named_ahead(removed, rest, e.end as int, len);
+                let later = named(removed, rest, e.end as int);
+                let r = Region { start: e.start, end: e.end };
+                lemma_covered_push(later, r);
+                let all = named(removed, rewrites, from);
+                assert(all == later.push(r));
+                assert forall|p: int| p < from implies #[trigger] covered(all, p) == covered(removed, p) by {
+                    assert(covered(later.push(r), p) == (covered(later, p) || holds(r, p)));
+                    assert(!holds(r, p));
+                    assert(p < e.end);
+                }
+            } else {
+                lemma_named_ahead(removed, rest, from, len);
+                assert(named(removed, rewrites, from) == named(removed, rest, from));
+            }
+        }
+    }
+
+    proof fn lemma_rewritten_from(s: Seq<u8>, removed: Seq<Region>, rewrites: Seq<Rewrite<'_>>, from: int)
+        requires
+            fit(rewrites, s.len() as int),
+            0 <= from <= s.len(),
+        ensures rewritten(s, removed, rewrites, from).to_multiset()
+            == select(s, named(removed, rewrites, from), from, s.len() as int, false).to_multiset()
+                .add(written(removed, rewrites, from).to_multiset()),
+        decreases rewrites.len(),
+    {
+        broadcast use vstd::seq_lib::group_to_multiset_ensures;
+        let len = s.len() as int;
+        if rewrites.len() == 0 {
+            assert(rewritten(s, removed, rewrites, from).to_multiset()
+                =~= select(s, removed, from, len, false).to_multiset().add(Seq::<u8>::empty().to_multiset()));
+        } else {
+            let e = rewrites[0];
+            let rest = rewrites.drop_first();
+            assert(fit(rest, len)) by {
+                assert forall|i: int| 0 <= i < rest.len() implies (#[trigger] rest[i]).start <= rest[i].end <= len by {
+                    assert(rest[i] == rewrites[i + 1]);
+                }
+            }
+            if made(removed, e, from) {
+                let (start, end) = (e.start as int, e.end as int);
+                let r = Region { start: e.start, end: e.end };
+                let later = named(removed, rest, end);
+                let all = named(removed, rewrites, from);
+                lemma_rewritten_from(s, removed, rest, end);
+                lemma_named_ahead(removed, rest, end, len);
+                lemma_covered_push(later, r);
+                assert(all == later.push(r));
+                lemma_select_split(s, all, from, start, len, false);
+                lemma_select_split(s, all, start, end, len, false);
+                lemma_select_same(s, all, removed, from, start, false);
+                lemma_select_same(s, all, later, end, len, false);
+                assert forall|p: int| start <= p < end implies #[trigger] covered(all, p) == true by {
+                    assert(holds(r, p));
+                }
+                lemma_select_run(s, all, start, start, end, false, true);
+                assert(select(s, all, start, end, false) =~= Seq::<u8>::empty());
+                let ahead = select(s, removed, from, start, false);
+                let after = select(s, later, end, len, false);
+                let tail = rewritten(s, removed, rest, end);
+                let texts = written(removed, rest, end);
+                assert(select(s, all, from, len, false) =~= ahead + after);
+                vstd::seq_lib::lemma_multiset_commutative(ahead, after);
+                vstd::seq_lib::lemma_multiset_commutative(ahead, e.text@);
+                vstd::seq_lib::lemma_multiset_commutative(ahead + e.text@, tail);
+                vstd::seq_lib::lemma_multiset_commutative(e.text@, texts);
+                assert(rewritten(s, removed, rewrites, from).to_multiset() =~=
+                    select(s, all, from, len, false).to_multiset().add(written(removed, rewrites, from).to_multiset()));
+            } else {
+                lemma_rewritten_from(s, removed, rest, from);
+            }
+        }
     }
 
     /// The same regions in another order cover the same positions.
@@ -587,6 +846,19 @@ mod tests {
         let used = [r(1, 3), r(5, 6)];
         assert_eq!(b"0346789", &without(b"0123456789", &used)[..]);
         assert_eq!(b"125", &within(b"0123456789", &used)[..]);
+    }
+
+    #[test]
+    fn an_edited_source_writes_each_rewrite_over_its_range() {
+        let w = |start, end, text| Rewrite { start, end, text };
+        let src = b"0123456789";
+        assert_eq!(b"0X3456789", &edited(src, &[], &[w(1, 3, b"X")])[..]);
+        // Before, inside, at the end of, and after what is removed.
+        let all = [w(1, 2, &b"A"[..]), w(4, 5, b"B"), w(6, 7, b"C"), w(9, 9, b"D")];
+        assert_eq!(b"0A2C78D9", &edited(src, &[r(3, 6)], &all)[..]);
+        // The same range twice, and one that runs into what is removed.
+        assert_eq!(b"0A89", &edited(src, &[r(3, 8)], &[w(1, 5, b"A"), w(1, 5, b"B")])[..]);
+        assert_eq!(b"", &edited(b"", &[], &[])[..]);
     }
 
     #[test]

@@ -2,14 +2,14 @@
 //!
 //! Each target's body lives here rather than in its `fuzz_target!` so that
 //! two things run the same code: `cargo test`, which runs every target over
-//! [`detect_seeds`] and [`canonical_seeds`] on every pull request (that is
+//! its seeds on every pull request (that is
 //! what stops a target rotting between nightly runs; it is not fuzz
 //! coverage), and the cargo-fuzz project at `fuzz/`, which hands each one
 //! libFuzzer's inputs (`cargo +nightly fuzz run <target>`). A target fails by
 //! panicking, which libFuzzer reports as a crash and `cargo test` as a
 //! failed test.
 //!
-//! The two targets are split by what they can prove:
+//! The three targets are split by what they can prove:
 //!
 //! - [`detect`] is breadth. Detection tries every registered parser over the
 //!   same bytes, so one target sweeps all ten languages' tokenizers and
@@ -21,7 +21,11 @@
 //!   mis-parse (a parser that accepts input and builds the wrong tree),
 //!   which `detect` would never notice.
 //!
-//! Neither asserts `parse -> print == original`: printers render from the
+//! - [`edit()`] is the editor: a few edits to a document, each held to what no
+//!   parse of the result shows by itself, that comments and the bytes around
+//!   an edit are still there.
+//!
+//! None asserts `parse -> print == original`: printers render from the
 //! AST, not the source, so byte-identical output is not a property of fig,
 //! and asserting it would only encode today's formatting. The reprint check
 //! is idempotence, a weaker and true claim.
@@ -29,6 +33,9 @@
 //! Leaks are not asserted: ownership frees each Document on every path, the
 //! error paths included, so there is nothing for a leak check to find that
 //! the compiler has not already ruled out.
+
+mod edit;
+pub use edit::edit;
 
 use std::sync::OnceLock;
 
@@ -215,6 +222,70 @@ pub fn canonical_seeds() -> Vec<Vec<u8>> {
     seeds
 }
 
+/// Documents `edit` once failed on, by dialect, and one for each that puts a
+/// comment in every place an entry can have one.
+const EDITED: &[(&str, &[u8])] = &[
+    ("yaml", b"a: | # note\n  x\nb: 1\n"),
+    ("yaml", b"k:\na: |+2 # note\n\n"),
+    ("yaml", b"text: |\n\na: >+ # note\n  two\n"),
+    ("yaml", b"links: # keep\n  more\n"),
+    ("yaml", b"t: !!str\n# c1\n  text\n"),
+    ("yaml", b"- !!str\n# c1\n  text\n"),
+    ("yaml", b"base: &b\n# c1\n"),
+    ("yaml", b"# b: 2\nb: 2\n"),
+    ("yaml", b"# top\na: 1 # one\n# two\nb:\n  # in\n  - x # x\n  # y\n  - y\n# end\n"),
+    ("figl", b"x = ''' # op\n''' # close\n"),
+    ("figl", b"> > # note\nx = \"\"\" # note\n"),
+    ("figl", b"p = {a.b=1 c=2 a.d=3}\n"),
+    ("figl", b"# top\na = 1 # one\n# two\nb\n> # in\n> c = 2 # c\n# end\n"),
+    ("toml", b"a = ''' # text\na = ''' # text\n"),
+    ("toml", b"# c1\nports = [\n# c1\n]\n"),
+    ("toml", b"# top\na = 1 # one\n\n# two\n[b]\n# in\nc = 2 # c\n# end\n"),
+    ("nestedtext", b"m:\n# c1\n    {}\n"),
+    ("nestedtext", b"m:\n# c1\nn: 2\n"),
+    ("nestedtext", b"# top\na: 1\n# two\nb:\n    # in\n    - x\n    - y\n"),
+    ("nestedtext", b"  # c3\nname: #x: y\n"),
+    ("properties", b"x=1\ntrail=v\\\n# c1\nx=1\n# c1\n"),
+    ("properties", b"  # c3\na= #c\n"),
+    ("properties", b"  # c3\ntrail=v\\\n  # c3\n"),
+    ("json5", b"{\"a\": // c1\n// c2\n1}\n"),
+    ("json5", b"{\n  // \"a\": 1,\n  \"a\": 1, // one\n  /* two */ \"b\": [2, 3],\n}\n"),
+    ("jsonc", b"{\n  // top\n  \"a\": 1, // one\n  \"b\": {\n    // in\n    \"c\": 2\n  }\n}\n"),
+    ("ini", b"; top\na=1\n\n; two\n[b]\n; in\nc=2\n"),
+    ("dotenv", b"# top\nA=1 # one\n# two\nB=2\n"),
+    ("zon", b".{\n    // top\n    .a = 1, // one\n    .b = .{ 2, 3 },\n}\n"),
+];
+
+/// The `edit` target's seeds: every kind of edit, at a few places, to each of
+/// `EDITED` and to each language's samples.
+pub fn edit_seeds() -> Vec<Vec<u8>> {
+    let (reg, dialects) = bundle();
+    let mut docs: Vec<(usize, &[u8])> = Vec::new();
+    for (name, source) in EDITED {
+        docs.push((dialects.iter().position(|d| d == name).expect("a dialect fig has"), source));
+    }
+    for lang in languages() {
+        for sample in lang.samples() {
+            docs.extend(dialects.iter().enumerate().find_map(|(i, name)| {
+                let entry = reg.entry_by_name(name)?;
+                let reads = std::ptr::addr_eq(entry.lang(), lang) && entry.caps().edit && entry.parse(sample).is_ok();
+                reads.then_some((i, *sample))
+            }));
+        }
+    }
+    let mut seeds = Vec::new();
+    for (dialect, source) in docs {
+        for op in 0..edit::OPS {
+            for at in 0..4 {
+                let mut seed = vec![dialect as u8, 0, op, at, at + 1];
+                seed.extend_from_slice(source);
+                seeds.push(seed);
+            }
+        }
+    }
+    seeds
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -223,6 +294,13 @@ mod tests {
     fn detect_never_panics_on_the_seeds() {
         for seed in detect_seeds() {
             detect(&seed);
+        }
+    }
+
+    #[test]
+    fn edits_keep_what_they_were_not_asked_to_change_on_the_seeds() {
+        for seed in edit_seeds() {
+            edit(&seed);
         }
     }
 

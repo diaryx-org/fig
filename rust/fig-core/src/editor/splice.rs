@@ -31,8 +31,10 @@ pub use crate::kit::manifest::Comments;
 /// (`<!-- ... -->`, recognized on one line only, so a delete never
 /// half-swallows a block); a declared `block` pair (`/* ... */`) is walked as
 /// a unit across lines, so a delete or move carries the whole block, not just
-/// its closing line.
-pub fn comment_block_start(source: &[u8], line_start: usize, comments: Comments) -> usize {
+/// its closing line. A line the one above it continues onto is that one's
+/// text, whatever it opens with (`.properties`).
+pub fn comment_block_start(source: &[u8], line_start: usize, syn: &Syntax) -> usize {
+    let comments = syn.comments;
     let mut ls = line_start;
     // Set while scanning upward through the interior of a `block` comment
     // whose opener has not been reached yet.
@@ -67,6 +69,13 @@ pub fn comment_block_start(source: &[u8], line_start: usize, comments: Comments)
             l.close.is_empty() || trimmed.ends_with(l.close)
         };
         if is_comment {
+            if comments.block.is_none() && continues_onto(source, prev_start, syn) {
+                // As are the lines it continues onto in turn.
+                while ls < line_start && ends_continued(&source[prev_start..ls], syn) {
+                    ls = line_end_after(source, ls);
+                }
+                break;
+            }
             ls = prev_start;
         } else {
             break;
@@ -80,17 +89,27 @@ pub fn comment_block_start(source: &[u8], line_start: usize, comments: Comments)
 /// an odd run of `syn.line_continuation`, and is not a comment line. Always
 /// false for a format whose lines never continue.
 pub fn continues_onto(text: &[u8], end: usize, syn: &Syntax) -> bool {
-    let Some(byte) = syn.line_continuation else { return false };
+    if syn.line_continuation.is_none() {
+        return false;
+    }
     if end == 0 || text[end - 1] != b'\n' {
         return false;
     }
     let start = line_start_before(text, end - 1);
-    let line = trim_end(&text[start..end], b"\r\n");
+    let line = &text[start..end];
     if let Some(l) = syn.comments.line {
         if !l.open.is_empty() && trim_start(line, b" \t").starts_with(l.open) {
             return false;
         }
     }
+    ends_continued(line, syn)
+}
+
+/// Whether `line`, the last of some lines with their endings, ends in an odd
+/// run of `syn.line_continuation`.
+fn ends_continued(line: &[u8], syn: &Syntax) -> bool {
+    let Some(byte) = syn.line_continuation else { return false };
+    let line = trim_end(line, b"\r\n");
     let mut run = 0usize;
     while run < line.len() && line[line.len() - 1 - run] == byte {
         run += 1;
@@ -279,9 +298,10 @@ mod tests {
     fn comment_block_start_climbs_a_run_and_stops_at_a_blank() {
         let src = b"a: 1\n\n# one\n# two\nb: 2\n";
         let b_line = 18;
+        let syn = Syntax::new(Comments::HASH, Some(b": "), None);
         assert_eq!(b"b: 2\n", &src[b_line..]);
-        assert_eq!(6, comment_block_start(src, b_line, Comments::HASH));
-        assert_eq!(0, comment_block_start(src, 0, Comments::HASH));
+        assert_eq!(6, comment_block_start(src, b_line, &syn));
+        assert_eq!(0, comment_block_start(src, 0, &syn));
     }
 
     #[test]
@@ -294,7 +314,18 @@ mod tests {
         let src = b"{\n  /* a\n     b */\n  \"k\": 1\n}";
         let k_line = 19;
         assert_eq!(b"  \"k\"", &src[k_line..k_line + 5]);
-        assert_eq!(2, comment_block_start(src, k_line, c));
+        assert_eq!(2, comment_block_start(src, k_line, &Syntax::new(c, Some(b": "), None)));
+    }
+
+    #[test]
+    fn comment_block_start_stops_below_a_continued_line() {
+        let syn = Syntax { line_continuation: Some(b'\\'), ..Syntax::new(Comments::HASH, Some(b"="), None) };
+        assert_eq!(9, comment_block_start(b"a=v\\\n# x\nb=1\n", 9, &syn));
+        assert_eq!(9, comment_block_start(b"a=v\\\n# x\n# y\nb=1\n", 13, &syn));
+        // A continuation that is itself continued.
+        assert_eq!(14, comment_block_start(b"a=v\\\n# x\\\n# y\nb=1\n", 14, &syn));
+        // A comment ends where its line does.
+        assert_eq!(0, comment_block_start(b"# x\\\n# y\nb=1\n", 9, &syn));
     }
 
     #[test]

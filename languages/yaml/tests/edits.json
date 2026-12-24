@@ -1779,6 +1779,22 @@
       "steps": [
         { "op": "setValueRaw", "args": [["a", "b"], "k: v\n"], "expect": { "ok": true, "source": "title: t\na:\n  b:\n    k: v\n" } }
       ]
+    },
+    {
+      "id": "a block scalar replaced by a plain one keeps its header comment",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "a: | # note\n  more\nb: 1\n",
+      "steps": [
+        { "op": "setValue", "args": [["a"],"hi"], "expect": { "ok": true, "source": "a: hi # note\nb: 1\n" } }
+      ]
+    },
+    {
+      "id": "a block scalar under an entry left empty keeps its header comment",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "k:\na: | # note\n  more\n",
+      "steps": [
+        { "op": "setValue", "args": [["a"],"hi"], "expect": { "ok": true, "source": "k:\na: hi # note\n" } }
+      ]
     }
   ]
 }

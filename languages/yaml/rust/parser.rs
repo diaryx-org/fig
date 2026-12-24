@@ -2274,7 +2274,14 @@ impl<'s, 't> Parser<'s, 't> {
     /// it buffers as leading for the next node.
     fn capture_comment(&mut self, token: Token) {
         let c = Comment { text: comment_text(token.source(self.source)), style: Style::Line };
-        if let Some(id) = self.last_value_id {
+        // A value left empty, or a collection, is finished by the first token
+        // of the line after it, so the window alone does not say it is here. A
+        // block scalar's own span takes in the break that ends it.
+        let beside = self.last_value_id.filter(|id| {
+            let end = self.w.span_of(*id).end;
+            self.source.get(end.saturating_sub(1)..token.span.start).is_none_or(|between| !between.contains(&b'\n'))
+        });
+        if let Some(id) = beside {
             self.trailing.push(TrailingComment { id, comment: c });
             self.last_value_id = None; // one trailing per value
         } else if self.colon_line && self.awaits_block_value() {
@@ -3259,6 +3266,20 @@ mod tests {
         test_parser_error("--- &anchor a: b\n", "UnexpectedToken");
         test_parser_error("--- - x\n", "UnexpectedToken");
         assert_eq!(b"b", s(&p("---\na: b\n"), &[k("a")]));
+    }
+
+    #[test]
+    fn a_comment_beside_a_header_is_not_the_value_before_its_entrys() {
+        for (src, path) in [
+            ("k:\na: | # note\n  x\n", &[k("a")][..]),
+            ("k:\na: # note\n  - x\n", &[k("a")]),
+            ("k: |\n\na: | # note\n  x\n", &[k("a")]),
+            ("- k: 1\n- a: | # note\n    x\n", &[PathSegment::Index(1), k("a")]),
+        ] {
+            let doc = p(src);
+            let value = val(&doc, path);
+            assert_eq!(Some(&b"note"[..]), doc.ast.comments(value.id).trailing.map(|c| c.text), "{src}");
+        }
     }
 
     #[test]

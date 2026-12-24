@@ -58,25 +58,34 @@ every format fig edits. Its README says how to run and record them.
 
 # Proofs
 
-Two small pieces of `fig` are proved with
+Three small pieces of `fig` are proved with
 [Verus](https://github.com/verus-lang/verus), for every input there is:
 
-- **The check a parse's table passes** (`rust/fig-kit/src/ast/check.rs`),
-  whichever language filled it, one registered at runtime included. In a table
+- **The check a table passes** (`rust/fig-kit/src/ast/check.rs`) before it is a
+  tree: a parse's, whichever language filled it, one registered at runtime
+  included, and the one a `print` is handed (`AST::borrow`). In a table
   that passes, every parent precedes its children, each row's links are exactly
   its first child and next sibling (so a walk ends and misses nothing), a
   keyvalue has a key and a value, and every span and text of a row, anchor,
   tag, marker, separator, region or mention lies in range.
+- **The side lists** (`rust/fig-kit/src/ast/lists.rs`). A lookup of a node's
+  anchor, tag, marker or separator (`table::fact_of`) finds the last one the
+  language stated for it. Every comment is in one run, with the others of its
+  node and slot; a node has at most one trailing comment; and the texts of
+  comments and directives lie in range.
 - **The editor's region cuts** (`rust/fig-core/src/editor/cut.rs`), under
   every whole-container delete, move and reorder: a cut keeps exactly the bytes
   no region covers, in order, and a move loses and doubles nothing, adding at
-  most the two newlines of a blank line.
+  most the two newlines of a blank line. Where a delete or a rename rewrites
+  text elsewhere (figl's item numbers, a table's name in every header), each
+  rewrite is written once, and only the bytes a region or a rewrite names
+  change.
 
 They do not prove that a parser read its format right, that the editor chose
-the right regions, or how a reorder joins the pieces it moves. Nor do they cover
-the ordering of a table's side lists, its comments and directives, or an AST
-built by `AST::own` or `AST::borrow`, which do not take this check. That the
-standard library's sort sorts is assumed.
+the right regions (the `edit` fuzz target looks for one that did not), or how a
+reorder joins the pieces it moves. Nor do they cover an AST built by
+`AST::own`, which only fig's own Rust code calls and which does not take the
+check. That the standard library's sort sorts, and is stable, is assumed.
 
 A function's contract is the `verus_spec` attribute above it, in terms the
 `proof` module of its file defines. All of it is behind `verus_keep_ghost`,
@@ -127,7 +136,7 @@ input to `fuzz/artifacts/<target>/`; both are git-ignored.
 ## The targets
 
 Each target's body is a plain function in `rust/fig-fuzz`; `fuzz/` is the
-cargo-fuzz project whose `fuzz_target!`s call them. The two are split by what
+cargo-fuzz project whose `fuzz_target!`s call them. The three are split by what
 they can prove:
 
 - **`detect`** — *breadth*. Detection tries every registered parser over the
@@ -141,6 +150,15 @@ they can prove:
   the same bytes. This is the one property strong enough to catch a **silent
   mis-parse** — a parser that accepts input and builds the wrong tree, which
   `detect` would never notice.
+- **`edit`** — *the editor*. An input names a dialect, one to four edits and a
+  document. The editor already reads each splice back and rolls back one that
+  changed another value; this target checks what no value shows. A refused edit
+  leaves the source as it was; the document held afterwards is what the source
+  parses to, comments included; a comment goes only with the entry or the
+  container it belongs to, and none is written twice; and the bytes an edit had
+  no business with are still there, blanks aside. In figl, where an insert or a
+  move may respell the lines around it, the bytes are checked only for a
+  replaced scalar and for a whole container.
 
 Note what is *not* asserted: `parse → print == original`. Printers render from
 the AST, not from `Document.source`, so byte-identical output is not a property
@@ -155,7 +173,8 @@ walk into, rather than reject at the first byte, is coverage plus a
 dictionary per target in `fuzz/dict/`: the structural tokens the grammars
 branch on (newlines, indentation, brackets, quotes, `=`, `:`, `&`, `*`, …) for
 `detect`, and the canonical grammar's own (`@offset_datetime`, `~i`, `//`,
-`/*`, …) for `canonical_round_trip`.
+`/*`, …) for `canonical_round_trip`, and comments beside, above and inside an
+entry for `edit`.
 
 ## Seeds, and on pull requests
 
@@ -163,7 +182,8 @@ branch on (newlines, indentation, brackets, quotes, `=`, `:`, `&`, `*`, …) for
 ones its registration already checks it parses) plus hand-written edges for
 `detect`; those samples printed as canonical text, plus hand-written canonical
 text for extended scalars, anchors, tags, comments and nesting at the depth
-guard, for `canonical_round_trip`. They serve twice:
+guard, for `canonical_round_trip`; and, for `edit`, every kind of edit made to
+those samples and to documents with comments in every place. They serve twice:
 
 - `cargo test -p fig-fuzz` runs each target over its seeds, and `cargo xtask
   ci` runs it with the rest of the workspace. **This is not fuzz coverage.** It
@@ -179,7 +199,7 @@ PR keeps it fixed.
 ## Nightly
 
 `.github/workflows/fuzz.yml` (generated from `figl/fuzz.figl`) fuzzes for 15
-minutes each night, half per target, and, on a finding, files an issue with the
+minutes each night, a third per target, and, on a finding, files an issue with the
 failing inputs and the corpus attached. It is deduped on the `fuzz` label — an
 unfixed crash is deterministic and would otherwise refile every morning. A
 manual run takes a `budget` (`90s`, `1m`, …) for a quick check of the workflow.
@@ -192,8 +212,8 @@ property of the machine.
 The exit code is the signal. libFuzzer exits nonzero on a panic, a sanitizer
 report, a stack overflow, an input over its memory limit, or an input slower
 than `-timeout` (30 seconds in the nightly), so **a parser that loops forever is
-a finding**, not something indistinguishable from a clean run. Both targets run
-even when the first fails, so one finding cannot hide another.
+a finding**, not something indistinguishable from a clean run. Every target runs
+even when an earlier one fails, so one finding cannot hide another.
 
 To reproduce a nightly failure: download the run's `fuzz-corpus-*` artifact,
 unzip it into `fuzz/` so its `artifacts` and `corpus` land there, and run the

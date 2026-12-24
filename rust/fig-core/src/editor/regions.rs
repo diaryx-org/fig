@@ -25,7 +25,7 @@
 //! `source` and `replace_at_span`.
 
 use super::cut;
-use super::splice::{self, comment_block_start, line_end_after, line_start_before, Comments};
+use super::splice::{self, comment_block_start, line_end_after, line_start_before};
 use super::Editor;
 use crate::kit::ast::{Node, NodeKind};
 use crate::kit::document::{Document, NodeRegion};
@@ -38,18 +38,18 @@ pub use super::cut::{normalize, Region};
 /// Full line-region of an in-container entry (`key = value`, possibly spanning
 /// several lines): its owned comment block through the newline ending its last
 /// line.
-pub fn entry_line_region(source: &[u8], span: Span, comments: Comments) -> Region {
+pub fn entry_line_region(source: &[u8], span: Span, syn: &Syntax) -> Region {
     Region {
-        start: comment_block_start(source, line_start_before(source, span.start), comments),
+        start: comment_block_start(source, line_start_before(source, span.start), syn),
         end: line_end_after(source, span.end.saturating_sub(1)),
     }
 }
 
 /// The physical line of one recorded header: its owned comment block through
-/// the header line's own newline. `comments` drives the comment scan, as it
+/// the header line's own newline. `syn` drives the comment scan, as it
 /// does for `entry_line_region`.
-pub fn header_line_region(source: &[u8], header: NodeRegion, comments: Comments) -> Region {
-    Region { start: comment_block_start(source, header.start as usize, comments), end: header.end as usize }
+pub fn header_line_region(source: &[u8], header: NodeRegion, syn: &Syntax) -> Region {
+    Region { start: comment_block_start(source, header.start as usize, syn), end: header.end as usize }
 }
 
 /// Append every line-region belonging to the subtree of the section node
@@ -60,9 +60,9 @@ pub fn header_line_region(source: &[u8], header: NodeRegion, comments: Comments)
 /// line-region from its span. The result is unsorted and may overlap (a
 /// header line that also holds a dotted entry appears twice); callers run
 /// `normalize` before using it.
-pub fn gather(parsed: &Document, source: &[u8], node: Node<'_>, comments: Comments, out: &mut Vec<Region>) {
+pub fn gather(parsed: &Document, source: &[u8], node: Node<'_>, syn: &Syntax, out: &mut Vec<Region>) {
     for h in parsed.regions_of(node.id) {
-        out.push(header_line_region(source, *h, comments));
+        out.push(header_line_region(source, *h, syn));
     }
     match node.kind {
         NodeKind::Mapping(first) => {
@@ -71,9 +71,9 @@ pub fn gather(parsed: &Document, source: &[u8], node: Node<'_>, comments: Commen
                 let kv = parsed.ast.node(id);
                 let val = parsed.ast.node(kv.kind.as_keyvalue().expect("a mapping child that is not a keyvalue").value);
                 if parsed.is_section(&val) {
-                    gather(parsed, source, val, comments, out);
+                    gather(parsed, source, val, syn, out);
                 } else {
-                    out.push(entry_line_region(source, parsed.span(&kv), comments));
+                    out.push(entry_line_region(source, parsed.span(&kv), syn));
                 }
                 cur = kv.next_sibling;
             }
@@ -83,9 +83,9 @@ pub fn gather(parsed: &Document, source: &[u8], node: Node<'_>, comments: Commen
             while let Some(id) = cur {
                 let el = parsed.ast.node(id);
                 if parsed.is_section(&el) {
-                    gather(parsed, source, el, comments, out);
+                    gather(parsed, source, el, syn, out);
                 } else {
-                    out.push(entry_line_region(source, parsed.span(&el), comments));
+                    out.push(entry_line_region(source, parsed.span(&el), syn));
                 }
                 cur = el.next_sibling;
             }
@@ -97,9 +97,9 @@ pub fn gather(parsed: &Document, source: &[u8], node: Node<'_>, comments: Commen
 /// `gather` followed by `normalize`: the coalesced, ascending region set of
 /// the section node `node`, as a fresh list. `merge_touching` is
 /// `normalize`'s.
-pub fn gather_normalized(parsed: &Document, source: &[u8], node: Node<'_>, comments: Comments, merge_touching: bool) -> Vec<Region> {
+pub fn gather_normalized(parsed: &Document, source: &[u8], node: Node<'_>, syn: &Syntax, merge_touching: bool) -> Vec<Region> {
     let mut regions = Vec::new();
-    gather(parsed, source, node, comments, &mut regions);
+    gather(parsed, source, node, syn, &mut regions);
     normalize(&mut regions, merge_touching);
     regions
 }
@@ -107,8 +107,8 @@ pub fn gather_normalized(parsed: &Document, source: &[u8], node: Node<'_>, comme
 /// Byte offset just past the last line of the section node `node`'s subtree
 /// — where a new sibling section can be spliced without splitting it. The
 /// end of its last derived region, or of its own line when it has none.
-pub fn extent_end(parsed: &Document, source: &[u8], node: Node<'_>, comments: Comments) -> usize {
-    let regions = gather_normalized(parsed, source, node, comments, true);
+pub fn extent_end(parsed: &Document, source: &[u8], node: Node<'_>, syn: &Syntax) -> usize {
+    let regions = gather_normalized(parsed, source, node, syn, true);
     match regions.last() {
         None => line_end_after(source, parsed.span(&node).end.saturating_sub(1)),
         Some(r) => r.end,

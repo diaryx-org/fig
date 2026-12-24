@@ -1,7 +1,7 @@
 name = Fuzz
 
-# Nightly coverage-guided fuzzing of the hand-written tokenizers and parsers,
-# under libFuzzer through cargo-fuzz. The targets' bodies live in
+# Nightly coverage-guided fuzzing of the hand-written tokenizers and parsers and
+# of the editor, under libFuzzer through cargo-fuzz. The targets' bodies live in
 # rust/fig-fuzz; fuzz/ is the cargo-fuzz project that runs them. See
 # docs/testing.md for the whole picture, including how to reproduce a failure
 # from here on your own machine.
@@ -78,8 +78,8 @@ fuzz -> target
 > name = Seed the corpus
 > run = cargo run --locked -p fig-fuzz --bin fig-fuzz-seed -- fuzz/corpus
 +
-> # Each target gets an equal share of the budget, and both run even when the
-> # first fails, so one finding cannot hide another.
+> # Each target gets an equal share of the budget, and all run even when an
+> # earlier one fails, so one finding cannot hide another.
 > #
 > # The exit code is the signal: libFuzzer exits nonzero on a panic, an
 > # AddressSanitizer report, a stack overflow, an input over `-rss_limit_mb`
@@ -102,8 +102,8 @@ case "$budget" in
   *s) seconds=${budget%s} ;;
   *)  seconds=$budget ;;
 esac
-targets="detect canonical_round_trip"
-share=$(( seconds / 2 ))
+targets="detect canonical_round_trip edit"
+share=$(( seconds / 3 ))
 [ "$share" -ge 1 ] || share=1
 echo "Fuzzing for ${budget}: ${share}s per target."
 

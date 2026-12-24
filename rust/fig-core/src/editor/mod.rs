@@ -79,12 +79,12 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use self::cut::Rewrite;
 use self::regions::Region;
 use self::splice::{
     append_block_sep, at_line_start, comment_block_start, continuation_end, crlf_lines, find, find_any,
     find_byte, find_byte_from, find_from, first_non_space, flow_open_end, full_order, is_flow, is_whitespace,
     line_break_at, line_end_after, line_start_before, text_start, tile_blocks, trim, trim_end, trim_start, Block,
-    Comments,
 };
 use crate::err;
 use crate::kit::ast::{Node, NodeId, NodeKind, NodeTag, PathSegment, AST};
@@ -304,6 +304,16 @@ fn refuse(op: SectionOp) -> Error {
 struct DanglingAnchor {
     at: usize,
     indent: Vec<u8>,
+}
+
+/// The comments of an entry that stand where a replace of its value writes,
+/// as `comments_in_value` finds them: each one's end in the source, and text.
+#[derive(Default)]
+struct ValueComments {
+    /// On lines of their own, between the key and the value.
+    above: Vec<(usize, Vec<u8>)>,
+    /// On the line that opens a value written on several.
+    opening: Option<(usize, Vec<u8>)>,
 }
 
 /// One rewrite `following_edits` asks for: `text` over `span`.
@@ -972,8 +982,110 @@ impl<'l> Editor<'l> {
             Err(_) => return self.splice_value(path, replacement),
         };
         let guard = self.replace_guard(&parsed, node, path.is_empty(), replacement)?;
+        let rewritten = self.comments_in_value(&parsed, path)?;
         self.splice_value(path, replacement)?;
-        self.reads_back(&guard)
+        self.reads_back(&guard)?;
+        self.keep_comments(path, rewritten, &guard.before.bytes)
+    }
+
+    /// The comments of the entry or item at `path` that stand in what a
+    /// replace of its value rewrites: the one on the line that opens a value
+    /// of several (YAML's `a: | # note`, figl's `a = ''' # note`), and
+    /// those on lines of their own between the key and a value on a later
+    /// line. The first is one only if the parse says so, since a string's own
+    /// text may look like a comment.
+    fn comments_in_value(&self, parsed: &Document, path: &[PathSegment<'_>]) -> Result<ValueComments> {
+        let mut found = ValueComments::default();
+        if path.is_empty() || !parsed.ast.has_comments() {
+            return Ok(found);
+        }
+        let source = &self.source[..];
+        let comments = self.syntax().comments;
+        let node = parsed.ast.get_node_by_path(path)?;
+        let value = parsed.ast.get_val_by_path(path)?;
+        let span = parsed.span(&value);
+        let owned = [node.id, value.id].map(|id| parsed.ast.comments(id));
+        let blank: &[u8] = b" \t\r\n";
+
+        // Ahead of the value itself: from the separator, or the marker of an
+        // item its renderer writes whole, past the value's tag and anchor.
+        let from = if is_keyvalue(&node) {
+            parsed.sep_span(&node)
+        } else if self.has_renderer(Renderer::Item) {
+            parsed.marker_span(&node)
+        } else {
+            None
+        };
+        let properties = [parsed.tag_span(&value), parsed.anchor_span(&value)];
+        let mut pos = from.map_or(span.start, |s| s.end);
+        let mut own_line = false;
+        while pos < span.end && !span.is_empty() {
+            let b = &source[pos];
+            if blank.contains(b) {
+                own_line |= *b == b'\n';
+                pos += 1;
+            } else if let Some(m) =
+                if own_line { comments.line } else { comments.trailing }.filter(|m| m.close.is_empty() && source[pos..].starts_with(m.open))
+            {
+                let end = trim_end(&source[..line_end_after(source, pos)], blank).len();
+                let comment = (end, trim(source.get(pos + m.open.len()..end).unwrap_or(b""), blank).to_vec());
+                if own_line {
+                    found.above.push(comment);
+                } else {
+                    found.opening = Some(comment);
+                }
+                pos = end;
+            } else if let Some(p) = properties.iter().flatten().find(|p| p.start == pos && p.end > pos) {
+                pos = p.end;
+            } else {
+                break;
+            }
+        }
+        if let (NodeKind::String(_), None, Some(marker)) = (value.kind, &found.opening, comments.trailing) {
+            // The entry's trailing comment, where it ends the string's first line.
+            let end = line_end_after(source, span.start);
+            let line = trim_end(&source[span.start..end], blank);
+            let text = owned.iter().find_map(|c| c.trailing).map(|c| trim(c.text, blank));
+            if let (Some(text), true) = (text, end <= span.end && source[..end].ends_with(b"\n")) {
+                if line.strip_suffix(text).is_some_and(|l| trim_end(l, blank).ends_with(marker.open)) {
+                    found.opening = Some((span.start + line.len(), text.to_vec()));
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// Write back the `comments` replacing the value at `path` took out: the
+    /// opening line's at the end of the new value's line, or above the entry
+    /// where that line has no room for it, and the rest above the entry.
+    /// `before` is the source to go back to if one cannot be written.
+    fn keep_comments(&mut self, path: &[PathSegment<'_>], comments: ValueComments, before: &[u8]) -> Result<()> {
+        // One the replace wrote nothing ahead of is where it was.
+        let taken = |(end, text): (usize, Vec<u8>)| (self.source.get(..end) != before.get(..end)).then_some(text);
+        let opening = comments.opening.and_then(taken);
+        let mut above: Vec<Vec<u8>> = comments.above.into_iter().filter_map(taken).collect();
+        if let Some(text) = opening {
+            match self.get_trailing_comment(path)? {
+                // The one that closed the string, and still ends its line. A
+                // parse that keeps one of the two may have named either.
+                Some(closing) if trim(&closing, b" \t\r") == text => {}
+                Some(_) => above.push(text),
+                None => {
+                    if self.set_trailing_comment(path, &text).is_err() {
+                        above.push(text);
+                    }
+                }
+            }
+        }
+        if above.is_empty() {
+            return Ok(());
+        }
+        let put = self.add_leading_comment(path, &above.join(&b"\n"[..]));
+        if put.is_err() {
+            self.restore_source(before)?;
+            self.splice_rejected = false;
+        }
+        put
     }
 
     /// `replace_val_at_path` for a string the caller rendered: `rendered`
@@ -1080,8 +1192,13 @@ impl<'l> Editor<'l> {
                 let from = if own_line { sep.start } else { key_span.end };
                 let indent = self.indent_at(if own_line { sep.start } else { key_span.start });
                 self.write_tail(&mut out, &indent, &source[key_span.start..key_span.end], &rendered, place)?;
-                // A null value is a zero-width span at the separator.
-                let end = span.end.max(sep.end);
+                // A null value is a zero-width span at the separator, or on
+                // a later line past the comments under it (NestedText), which
+                // are not the value's to take.
+                let commented = span.is_empty()
+                    && span.start > sep.end
+                    && !trim(&source[sep.end..span.start], b" \t\r\n").is_empty();
+                let end = if commented { sep.end } else { span.end.max(sep.end) };
                 self.terminate_line(&mut out, end);
                 return self.splice_lines(Span::new(from, end), &out);
             }
@@ -1846,7 +1963,7 @@ impl<'l> Editor<'l> {
         }
         let node = parsed.ast.get_node_by_path(path)?;
         let line_start = self.leading_comment_line_start(&parsed, node);
-        let block_start = comment_block_start(&self.source, line_start, self.syntax().comments);
+        let block_start = comment_block_start(&self.source, line_start, &self.syntax());
         if block_start == line_start {
             return Ok(()); // nothing above to remove
         }
@@ -1885,7 +2002,7 @@ impl<'l> Editor<'l> {
         let node = parsed.ast.get_node_by_path(path)?;
         let source = &self.source[..];
         let line_start = self.leading_comment_line_start(&parsed, node);
-        let block_start = comment_block_start(source, line_start, self.syntax().comments);
+        let block_start = comment_block_start(source, line_start, &self.syntax());
         if block_start == line_start {
             return Ok(None); // no block above
         }
@@ -2201,7 +2318,7 @@ impl<'l> Editor<'l> {
         if !self.owns_its_lines(line_start, span, marker) {
             return Err(err!(CommentsUnanchored));
         }
-        let block_start = comment_block_start(&self.source, line_start, self.syntax().comments);
+        let block_start = comment_block_start(&self.source, line_start, &self.syntax());
         self.uncomment_block(block_start, line_start, first_line, line_count, parent_path)
     }
 
@@ -2842,7 +2959,7 @@ impl<'l> Editor<'l> {
                 return self.replace_at_span(shared, b"");
             }
         }
-        let del_start = comment_block_start(source, line_start, syn.comments);
+        let del_start = comment_block_start(source, line_start, &syn);
         let del_end = line_end_after(source, span.end.saturating_sub(1));
         if let Some(inner) = self.inside_closed_line(&parsed, parent, span, del_end) {
             return self.replace_at_span(inner, b"");
@@ -2907,7 +3024,7 @@ impl<'l> Editor<'l> {
         let syn = self.syntax();
         let line_start = line_start_before(source, entry.start);
         let on_own_line = first_non_space(source, line_start) == entry.start;
-        let cbs = if on_own_line { comment_block_start(source, line_start, syn.comments) } else { line_start };
+        let cbs = if on_own_line { comment_block_start(source, line_start, &syn) } else { line_start };
         let del_start = if cbs < line_start { cbs } else { entry.start };
         let len = source.len();
         self.remove_flow_item(Span::new(del_start, entry.end), is_first, syn.flow_entry_sep, Span::new(0, len))
@@ -3122,7 +3239,7 @@ impl<'l> Editor<'l> {
         }
         let source = &self.source[..];
         let at = marker_start(&parsed, item);
-        let insert_at = comment_block_start(source, line_start_before(source, at), self.syntax().comments);
+        let insert_at = comment_block_start(source, line_start_before(source, at), &self.syntax());
         self.insert_seq_line(insert_at, at, value_text, place_of(&parsed, node))
     }
 
@@ -3190,7 +3307,7 @@ impl<'l> Editor<'l> {
             let mut end = item_span.end;
             let line_start = line_start_before(source, start);
             if first_non_space(source, line_start) == start {
-                let cbs = comment_block_start(source, line_start, syn.comments);
+                let cbs = comment_block_start(source, line_start, &syn);
                 if cbs < line_start {
                     start = first_non_space(source, cbs).max(limit.start);
                 }
@@ -3222,7 +3339,7 @@ impl<'l> Editor<'l> {
         let (line_start, del_end) = {
             let source = &self.source[..];
             (
-                comment_block_start(source, line_start_before(source, marker_start(&parsed, item)), syn.comments),
+                comment_block_start(source, line_start_before(source, marker_start(&parsed, item)), &syn),
                 line_end_after(source, item_span.end.saturating_sub(1)),
             )
         };
@@ -3314,30 +3431,9 @@ impl<'l> Editor<'l> {
             return regions::splice_out(self, removed);
         }
         let source = &self.source[..];
-        let mut out = Vec::with_capacity(source.len());
-        let mut pos = 0usize;
-        let mut e = 0usize;
-        for r in removed {
-            while e < edits.len() && edits[e].span.start < r.start {
-                if edits[e].span.start >= pos {
-                    out.extend_from_slice(&source[pos..edits[e].span.start]);
-                    out.extend_from_slice(&edits[e].text);
-                    pos = edits[e].span.end;
-                }
-                e += 1;
-            }
-            out.extend_from_slice(&source[pos..r.start]);
-            pos = r.end;
-        }
-        for edit in &edits[e..] {
-            if edit.span.start < pos {
-                continue;
-            }
-            out.extend_from_slice(&source[pos..edit.span.start]);
-            out.extend_from_slice(&edit.text);
-            pos = edit.span.end;
-        }
-        out.extend_from_slice(&source[pos..]);
+        let rewrites: Vec<Rewrite<'_>> =
+            edits.iter().map(|e| Rewrite { start: e.span.start, end: e.span.end, text: &e.text }).collect();
+        let out = cut::edited(source, removed, &rewrites);
         let len = source.len();
         self.replace_at_span(Span::new(0, len), &out)
     }
@@ -3649,7 +3745,7 @@ impl<'l> Editor<'l> {
             let source = &self.source[..];
             let heads = parsed.regions_of(node.id);
             let line = line_start_before(source, heads[0].start as usize);
-            let above = source[comment_block_start(source, line, syn.comments)..line].to_vec();
+            let above = source[comment_block_start(source, line, &syn)..line].to_vec();
             let trail = match self.header_line_comment(parsed, node, hdr, line) {
                 Some(c) => source[c.start..c.end].to_vec(),
                 None => Vec::new(),
@@ -4293,10 +4389,10 @@ impl<'l> Editor<'l> {
             }
         }
         let source = &self.source[..];
-        let comments = self.syntax().comments;
-        let src_start = entry_block_start(source, parsed.span(&src), comments);
+        let syn = self.syntax();
+        let src_start = entry_block_start(source, parsed.span(&src), &syn);
         let src_end = entry_block_end(source, parsed.span(&src));
-        let dest_start = entry_block_start(source, parsed.span(&dest), comments);
+        let dest_start = entry_block_start(source, parsed.span(&dest), &syn);
         self.move_block(src_start, src_end, dest_start)
     }
 
@@ -4449,10 +4545,10 @@ impl<'l> Editor<'l> {
             }
         }
         let source = &self.source[..];
-        let comments = self.syntax().comments;
+        let syn = self.syntax();
         let mut blocks: Vec<Block> = entries
             .iter()
-            .map(|entry| Block { start: entry_block_start(source, parsed.span(entry), comments), end: 0 })
+            .map(|entry| Block { start: entry_block_start(source, parsed.span(entry), &syn), end: 0 })
             .collect();
         let last_end = entry_block_end(source, parsed.span(&entries[entries.len() - 1]));
         tile_blocks(&mut blocks, last_end);
@@ -4520,7 +4616,7 @@ impl<'l> Editor<'l> {
         let source = &self.source[..];
         let mut blocks: Vec<Block> = starts
             .iter()
-            .map(|&at| Block { start: comment_block_start(source, line_start_before(source, at), syn.comments), end: 0 })
+            .map(|&at| Block { start: comment_block_start(source, line_start_before(source, at), &syn), end: 0 })
             .collect();
         let last_end = entry_block_end(source, spans[spans.len() - 1]);
         tile_blocks(&mut blocks, last_end);
@@ -4673,7 +4769,7 @@ impl<'l> Editor<'l> {
             if has_comments {
                 let line_start = line_start_before(source, start);
                 if first_non_space(source, line_start) == start {
-                    let cbs = comment_block_start(source, line_start, syn.comments);
+                    let cbs = comment_block_start(source, line_start, &syn);
                     let lead = first_non_space(source, cbs);
                     if cbs < line_start && lead >= prev_end {
                         start = lead;
@@ -4684,6 +4780,12 @@ impl<'l> Editor<'l> {
                 body: Span::new(start, span.end),
                 trail: self.line_end_comment(span.end, sep).unwrap_or(Span::new(span.end, span.end)),
             };
+            // A table that dotted keys write in more than one place
+            // (`{ a.x = 1, b = 2, a.y = 3 }`) spans the members between
+            // them: it has no one place to move from.
+            if m.body.start < prev_end {
+                return Err(refuse(SectionOp::Reorder));
+            }
             prev_end = m.body.end.max(m.trail.end);
             members.push(m);
         }
@@ -4886,14 +4988,14 @@ impl<'l> Editor<'l> {
     /// disjoint list. `merge_touching = false` keeps two regions that meet
     /// exactly apart, for a caller that addresses each region's own start.
     pub fn gather_regions(&self, parsed: &Document, node: Node<'_>, merge_touching: bool) -> Vec<Region> {
-        regions::gather_normalized(parsed, &self.source, node, self.syntax().comments, merge_touching)
+        regions::gather_normalized(parsed, &self.source, node, &self.syntax(), merge_touching)
     }
 
     /// Byte offset just past the last line of the section node `node`'s
     /// subtree — where a new sibling section can be spliced without
     /// splitting it.
     pub fn section_extent_end(&self, parsed: &Document, node: Node<'_>) -> usize {
-        regions::extent_end(parsed, &self.source, node, self.syntax().comments)
+        regions::extent_end(parsed, &self.source, node, &self.syntax())
     }
 
     /// Whether this format has the whole-container op `op`: `insertContainer`
@@ -5069,20 +5171,13 @@ impl<'l> Editor<'l> {
     /// rewrite, so a rename either lands everywhere or rolls back.
     fn rewrite_mentions(&mut self, mentions: MentionIterator<'_>, rendered: &[u8]) -> Result<()> {
         let source = &self.source[..];
-        let mut out = Vec::with_capacity(source.len());
-        let mut pos = 0usize;
-        for m in mentions {
-            if !m.kind.is_name() {
-                continue; // an item's path, not a name
-            }
-            if m.span.start < pos {
-                continue; // the same token reached twice
-            }
-            out.extend_from_slice(&source[pos..m.span.start]);
-            out.extend_from_slice(rendered);
-            pos = m.span.end;
-        }
-        out.extend_from_slice(&source[pos..]);
+        // Not an item's path, which is no name. The same token may be reached
+        // twice; it is rewritten once.
+        let rewrites: Vec<Rewrite<'_>> = mentions
+            .filter(|m| m.kind.is_name())
+            .map(|m| Rewrite { start: m.span.start, end: m.span.end, text: rendered })
+            .collect();
+        let out = cut::edited(source, &[], &rewrites);
         let len = source.len();
         self.replace_at_span(Span::new(0, len), &out)
     }
@@ -5208,7 +5303,7 @@ impl<'l> Editor<'l> {
             Some(dp) => {
                 let dn = self.section_at(&parsed, dp)?;
                 let first = parsed.regions_of(dn.id)[0];
-                regions::header_line_region(&self.source, first, self.syntax().comments).start
+                regions::header_line_region(&self.source, first, &self.syntax()).start
             }
             None => self.source.len(),
         };
@@ -5749,7 +5844,7 @@ impl<'l> Editor<'l> {
         let Some(indent) = self.own_line_indent(parsed, node, item)? else { return Ok(None) };
         let source = &self.source[..];
         let line = line_start_before(source, parsed.span(&item).start);
-        let above = comment_block_start(source, line, self.syntax().comments);
+        let above = comment_block_start(source, line, &self.syntax());
         if above >= line || above <= flow_open_end(source, parsed.span(&node), self.syntax().flow_map_open) {
             return Ok(None);
         }
@@ -6039,8 +6134,8 @@ fn indent_to(source: &[u8], at: usize) -> Vec<u8> {
 
 /// Start of a mapping entry's full block: its owned leading comment block
 /// (`comment_block_start`) at the start of the key's line.
-fn entry_block_start(source: &[u8], kv_span: Span, comments: Comments) -> usize {
-    comment_block_start(source, line_start_before(source, kv_span.start), comments)
+fn entry_block_start(source: &[u8], kv_span: Span, syn: &Syntax) -> usize {
+    comment_block_start(source, line_start_before(source, kv_span.start), syn)
 }
 
 /// End of a mapping entry's full block: just past the newline ending its last
@@ -7100,7 +7195,7 @@ mod tests {
     use super::*;
     use crate::kit::ast::KeyValue;
     use crate::kit::language::add_diagnostic;
-    use crate::kit::manifest::{Caps, DialectInfo, SpliceStyle};
+    use crate::kit::manifest::{Caps, Comments, DialectInfo, SpliceStyle};
     use crate::kit::row_writer::RowWriter;
     use crate::kit::table::Table;
 
@@ -7319,6 +7414,17 @@ mod tests {
         assert_eq!(err!(NotASequence), e.remove_seq_item(&[k(b"a")], 0).unwrap_err());
         // No empty-sequence spelling: `set_append` cannot start a list.
         assert_eq!(err!(NotFound), e.set_append(&[k(b"zz")], b"2").unwrap_err());
+    }
+
+    /// The bundles were once written again at every region after an empty one
+    /// at the anchor.
+    #[test]
+    fn a_reorder_whose_first_region_is_empty_writes_each_bundle_once() {
+        let mut e = ed(b"a = 1\nb = 2\nc = 3\n");
+        let used = [Region { start: 0, end: 0 }, Region { start: 6, end: 12 }, Region { start: 12, end: 18 }];
+        let syn = e.syntax();
+        regions::reorder_bundles(&mut e, &used, &[b"c = 3\n".to_vec(), b"b = 2\n".to_vec()], &syn).unwrap();
+        assert_eq!("c = 3\nb = 2\na = 1\n", String::from_utf8_lossy(e.source()));
     }
 
     #[test]

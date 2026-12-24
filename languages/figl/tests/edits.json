@@ -1284,6 +1284,22 @@
       "steps": [
         { "op": "deleteContainer", "args": [["c", 0, "p"]], "expect": { "ok": false, "status": "UnsupportedOperation" } }
       ]
+    },
+    {
+      "id": "a multi-line string replaced by a plain one keeps its opener comment",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "x = ''' # new\nl\n'''\n",
+      "steps": [
+        { "op": "setValue", "args": [["x"],"s"], "expect": { "ok": true, "source": "x = s # new\n" } }
+      ]
+    },
+    {
+      "id": "a reorder refuses members whose dotted keys interleave",
+      "note": "Rust error CannotReorderSections. Found by the `edit` fuzz target.",
+      "source": "p = {a.b=1 c=2 a.d=3}\n",
+      "steps": [
+        { "op": "reorderKeys", "args": [["p"], ["c", "a"]], "expect": { "ok": false, "status": "InvalidArgument" } }
+      ]
     }
   ]
 }

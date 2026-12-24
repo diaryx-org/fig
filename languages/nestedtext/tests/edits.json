@@ -299,6 +299,22 @@
       "steps": [
         { "op": "setValueRaw", "args": [["m"], "\nhello"], "expect": { "ok": true, "source": "k: v\nm:\n    >\n    > hello\n" } }
       ]
+    },
+    {
+      "id": "an empty value set keeps the comment under it",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "m:\n# c1\nn: 2\n",
+      "steps": [
+        { "op": "setValue", "args": [["m"],"hi"], "expect": { "ok": true, "source": "m: hi\n# c1\nn: 2\n" } }
+      ]
+    },
+    {
+      "id": "a value on the line after its comment, replaced, leaves the comment above the entry",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "m:\n# c1\n    {}\n",
+      "steps": [
+        { "op": "setValue", "args": [["m"],"hi"], "expect": { "ok": true, "source": "# c1\nm: hi\n" } }
+      ]
     }
   ]
 }

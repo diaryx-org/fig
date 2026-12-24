@@ -14,8 +14,8 @@ path = "src/bin/seed.rs"
 
 [dependencies]
 fig-core = { workspace = true }
-# fig's ten languages, each the language alone, for the `detect` target to
-# sweep and for their samples to seed both targets.
+# fig's ten languages, each the language alone, for the `detect` and `edit`
+# targets to run and for their samples to seed all three.
 fig-json = { workspace = true }
 fig-yaml = { workspace = true }
 fig-toml = { workspace = true }

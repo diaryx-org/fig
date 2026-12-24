@@ -133,6 +133,14 @@
       "steps": [
         { "op": "moveKey", "args": [["trail"], ["a"]], "expect": { "ok": true, "source": "trail=v\\\n\na=1\n" } }
       ]
+    },
+    {
+      "id": "a delete below a continued line leaves the line, though it opens with a comment marker",
+      "note": "Found by the `edit` fuzz target. The line is the value's text, so taking it was refused.",
+      "source": "a=v\\\n# c1\nx=1\n",
+      "steps": [
+        { "op": "deleteKey", "args": [["x"]], "expect": { "ok": true, "source": "a=v\\\n# c1\n" } }
+      ]
     }
   ]
 }

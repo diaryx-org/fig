@@ -47,6 +47,8 @@ macro_rules! log_warn {
 }
 
 mod actions;
+// Its docs are clap's help text, where `list[2]` is a path and not a link.
+#[allow(rustdoc::broken_intra_doc_links)]
 mod args;
 mod diag_report;
 mod diff;

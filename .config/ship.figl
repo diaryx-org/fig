@@ -144,6 +144,17 @@ job
 > > name = C ABI semver check
 > > run = cargo xtask semver-check
 > *
+> > # What the comments name: every source path a file, every rustdoc link an
+> > # item. `--document-private-items` because most of the comments are on
+> > # private ones, whose links are fine from another private item's docs.
+> > id = comments
+> > name = Comments name what exists
+> > run = '''
+cargo xtask comments-check
+RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -A rustdoc::private_intra_doc_links" \
+  cargo doc --quiet --workspace --all-features --no-deps --document-private-items
+'''
+> *
 > > # The built CLI end to end: its usage errors, `fig patch` behind jq, and
 > > # the helper runner.
 > > id = cli

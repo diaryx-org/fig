@@ -853,4 +853,26 @@ mod tests {
             assert!(registry::list_has(name));
         }
     }
+
+    /// `SHIPPED` says what a build says of a language it leaves out; it is
+    /// written by hand, and this holds it to what the languages declare.
+    #[test]
+    fn shipped_is_what_the_bundled_languages_declare() {
+        let declared: Vec<_> = BUNDLED
+            .iter()
+            .map(|l| {
+                let dialects: Vec<&str> = l.dialects().iter().map(|d| d.name).collect();
+                let extensions: Vec<&str> = l.extensions().to_vec();
+                (l.name(), dialects, extensions)
+            })
+            .collect();
+        let shipped: Vec<_> = SHIPPED.iter().map(|(n, d, e)| (*n, d.to_vec(), e.to_vec())).collect();
+        assert_eq!(shipped, declared);
+    }
+
+    #[test]
+    fn shipped_is_in_list_row_order() {
+        let rows: Vec<&str> = LIST_ROWS.iter().map(|r| r.name).collect();
+        assert_eq!(SHIPPED.map(|r| r.0).to_vec(), rows);
+    }
 }

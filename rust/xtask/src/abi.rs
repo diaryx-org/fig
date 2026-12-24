@@ -15,7 +15,8 @@
 //!     value) and the Rust binding's `ExtKind` (name; its value is its order)
 //!     against the core's `ExtKind` in fig-kit, whose ordinal is the ABI value:
 //!     a kind missing from one is one `fig_node_extended` returns and that
-//!     surface cannot name.
+//!     surface cannot name;
+//!   * the other lists and numbers more than one side writes out: `mirrors.rs`.
 //!
 //! Then the build: libfig (fig-capi as a staticlib, no language bundled) and
 //! the yaml and json languages' own libraries (fig-lang-export), copied under
@@ -122,6 +123,9 @@ pub fn run(args: &[String]) -> crate::Result {
         let found = enumerators(text, decl).map_err(|e| format!("{surface}: {e}"))?;
         check_ext_kinds(&mut fail, surface, &core, &found, style);
     }
+
+    // --- The other lists stated more than once. ---
+    crate::mirrors::check(&root, &header, &mut fail)?;
 
     // --- Build, then the symbol diff. ---
     let out = target_dir(&root).join("xtask");
@@ -245,12 +249,12 @@ pub fn run(args: &[String]) -> crate::Result {
 
 /// The failure lines, headed by one `abi-check: FAIL`.
 #[derive(Default)]
-struct Fail {
-    failed: bool,
+pub(crate) struct Fail {
+    pub(crate) failed: bool,
 }
 
 impl Fail {
-    fn line(&mut self, message: String) {
+    pub(crate) fn line(&mut self, message: String) {
         if !self.failed {
             eprintln!("abi-check: FAIL");
             self.failed = true;
@@ -259,7 +263,7 @@ impl Fail {
     }
 }
 
-fn read(root: &Path, path: &str) -> crate::Result<String> {
+pub(crate) fn read(root: &Path, path: &str) -> crate::Result<String> {
     std::fs::read_to_string(root.join(path)).map_err(|e| format!("cannot read {path}: {e}"))
 }
 
@@ -506,7 +510,7 @@ fn check_ext_kinds(
 /// on the way to the closing brace, not after: the prose in them holds commas
 /// and braces (`{@link …}`) that would otherwise split a member or end the
 /// enum early.
-fn enumerators(text: &str, decl: &str) -> crate::Result<Vec<(String, Option<i64>)>> {
+pub(crate) fn enumerators(text: &str, decl: &str) -> crate::Result<Vec<(String, Option<i64>)>> {
     let at = text.find(decl).ok_or_else(|| format!("no `{decl}`"))?;
     let open = text[at..]
         .find('{')

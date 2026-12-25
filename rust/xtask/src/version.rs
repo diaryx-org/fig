@@ -22,9 +22,9 @@
 //!   * both `package-lock.json` files: the root `version` and `packages[""]`,
 //!     and in the TypeScript binding's, each language package it links for its
 //!     tests (`../../languages/<name>`): its `version` and its `@diaryx/fig` pin
-//!   * `bindings/nushell/Cargo.toml`: the `fig = { path, version }` pin; the
-//!     plugin is its own workspace on its own version, and depends on fig by
-//!     path
+//!   * `bindings/nushell/Cargo.toml`: the `fig = { path, version }` and
+//!     `fig-figl = { path, version }` pins; the plugin is its own workspace on
+//!     its own version, and depends on both by path
 //!   * `bindings/nushell/Cargo.lock`: the locked version of each fig crate it
 //!     reaches by path, so `--locked` still builds
 //!   * each `languages/<name>/package.json`: its `version` and its exact pin
@@ -187,6 +187,7 @@ fn plan(rel: &str, text: &str, (major, minor, patch): (u64, u64, u64), version: 
         out.push(field(frontmatter_version_range(text)?, "frontmatter version"));
     } else if rel == "bindings/nushell/Cargo.toml" {
         out.push(field(cargo_path_pin_range(text, "fig")?, "the fig dependency pin"));
+        out.push(field(cargo_path_pin_range(text, "fig-figl")?, "the fig-figl dependency pin"));
     } else if rel.ends_with("Cargo.lock") {
         let locked = cargo_lock_fig_ranges(text);
         if locked.is_empty() {
@@ -562,11 +563,22 @@ mod tests {
     fn nushell_cargo_toml_the_fig_pin_not_a_crate_whose_name_starts_with_fig() {
         let src = "[package]\nname = \"nu_plugin_fig\"\nversion = \"0.1.0\"\n\n[dependencies]\n\
                    figment = { path = \"../figment\", version = \"1.0.0\" }\n\
-                   fig = { path = \"../rust/fig\", version = \"5.0.0\" }\n";
+                   fig = { path = \"../rust/fig\", version = \"5.0.0\" }\n\
+                   fig-figl = { path = \"../../languages/figl\", version = \"5.0.0\" }\n";
         let got = applied("bindings/nushell/Cargo.toml", src, "5.1.0");
         assert!(got.contains("fig = { path = \"../rust/fig\", version = \"5.1.0\" }"));
         assert!(got.contains("version = \"0.1.0\""));
         assert!(got.contains("version = \"1.0.0\""));
+    }
+
+    #[test]
+    fn nushell_cargo_toml_the_figl_pin_moves_with_the_fig_pin() {
+        let src = "[dependencies]\n\
+                   fig = { path = \"../rust/fig\", version = \"5.0.0\" }\n\
+                   fig-figl = { path = \"../../languages/figl\", version = \"5.0.0\", features = [\"fig\"] }\n";
+        let got = applied("bindings/nushell/Cargo.toml", src, "5.1.0");
+        assert!(got.contains("fig = { path = \"../rust/fig\", version = \"5.1.0\" }"));
+        assert!(got.contains("fig-figl = { path = \"../../languages/figl\", version = \"5.1.0\", features"));
     }
 
     #[test]

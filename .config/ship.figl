@@ -19,8 +19,9 @@ cargo_workspace = true
 # Everything else the version reaches, which no Cargo-manifest rewrite finds:
 # fig.h's FIG_VERSION_* macros, README.md's frontmatter, the npm packages and
 # their lockfiles (each language's package and its pin on @diaryx/fig among
-# them), and the nushell plugin's path pin on fig and its lockfile's fig
-# crates (the plugin is a workspace of its own, on its own version).
+# them), and the nushell plugin's path pins on fig and fig-figl and its
+# lockfile's fig crates (the plugin is a workspace of its own, on its own
+# version).
 # `cargo xtask version-sync` copies the workspace's version into each of them
 # (rust/xtask/src/version.rs), and `cargo xtask version-check` — the `version`
 # job below — fails on any that disagrees.

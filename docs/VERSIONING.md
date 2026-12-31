@@ -11,7 +11,7 @@ part_of = [docs](docs.md)
 
 `fig` follows SemVer strictly. This means, in practice, that **major releases are not sacred** and will be bumped even on small-size releases if it is functionally a major breaking change according to SemVer.
 
-Therefore, starting with version v2.0.0, the `fig` project now has what some call an "epoch"—a "marketing" version that changes less often than major releases. Each is a fig cultivar: v2.0.0 is "Sierra," and v3.0.0 is "Texas Everbearing" — a core that bears languages without limit, through the runtime carrier and its Lua sister crate. The name lives in `rust/fig-cli/src/main.rs` (`EPOCH`) and is surfaced only by `fig version`; it has carried on through 5.0.0.
+Therefore, starting with version v2.0.0, the `fig` project now has what some call an "epoch"—a "marketing" version that changes less often than major releases. Each is a fig cultivar: v2.0.0 is "Sierra," and v3.0.0 is "Texas Everbearing" — a core that bears languages without limit, through the runtime carrier and its Lua sister crate. The name lives in `rust/fig-cli/src/lib.rs` (`EPOCH`) and is surfaced only by `fig version`; it has carried on through 5.0.0.
 
 
 ## One version, one tag

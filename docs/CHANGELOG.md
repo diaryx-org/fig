@@ -134,6 +134,11 @@ _No commits since the last tag._
 
 <!-- git-cliff:end -->
 
+A minor, though one commit is listed as breaking: what it changes is the
+arguments of six functions inside `fig-core`'s editor
+(`splice::comment_block_start` and five of `regions`), which nothing published
+outside fig calls. From this release `fig-cli` is on crates.io too.
+
 ## v7.0.1 — 2026-12-09
 
 ### Fixed

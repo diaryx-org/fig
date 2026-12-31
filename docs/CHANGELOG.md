@@ -134,6 +134,27 @@ _No commits since the last tag._
 
 <!-- git-cliff:end -->
 
+## v7.1.1 — 2026-12-30
+
+### Fixed
+
+- **yaml** — an empty `?` ends at the next entry, and a property is its own key's ([`e42a1cd`](https://github.com/diaryx-org/fig/commit/e42a1cd5b92707bf5f772affa922f1fd72a13487))
+- **editor** — keep the comments the `edit` fuzz target found lost ([`a8263db`](https://github.com/diaryx-org/fig/commit/a8263db5193ca263389b5597f2bf544f5922f9e9))
+
+### Behavioural changes
+
+- YAML with an empty `?` key above another entry reads with
+that entry kept, where its key was lost and its value given to the `?`.
+
+- `- &a a: 1` over `  b: 2`, an item whose first key has an
+anchor or a tag, is read. It was refused as inconsistent indentation. So is a
+scalar key on the line after its `?`.
+
+- YAML with more text after a `[...]`, a `{...}`, a quoted
+string or an alias on a line of its own or a list item's (`- []a: 1`) is
+refused, as it was after a key.
+
+
 ## v7.1.0 — 2026-12-30
 
 ### Added

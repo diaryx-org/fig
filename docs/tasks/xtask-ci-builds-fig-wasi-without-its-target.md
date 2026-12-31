@@ -19,7 +19,7 @@ in `.config/ship.figl`. It skips the suite, with a note, when npm is
 missing, when Node is older than 24, or when a package that declares
 dependencies has no `node_modules`. fig-wasi declares none, so the last
 check never applies to it. Its `npm run build` runs
-`scripts/build-wasm.mjs`, which builds `fig-cli` for `wasm32-wasip1`, and
+`scripts/build-wasm.mjs`, which builds `fig-config-cli` for `wasm32-wasip1`, and
 nothing asks whether that target is installed.
 
 The `check` job in `.github/workflows/ci.yml` (`Rust — cargo xtask ci`)
@@ -33,7 +33,7 @@ skips for `node_modules`. fig-wasi goes on to build and fails:
 
 ```
 $ cargo xtask npm-test wasi
-· cargo build -p fig-cli --bin fig --profile wasm --target wasm32-wasip1 --features wasi-host
+· cargo build -p fig-config-cli --bin fig --profile wasm --target wasm32-wasip1 --features wasi-host
 error[E0463]: can't find crate for `std`
   = note: the `wasm32-wasip1` target may not be installed
 xtask npm-test: `npm run build` failed (exit status: 1)

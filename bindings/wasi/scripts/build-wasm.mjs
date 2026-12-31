@@ -1,6 +1,6 @@
 // Build the fig CLI as a WASI module and vendor it into this package.
 //
-// Builds `fig-cli` (fig's Rust workspace, bindings/rust) for wasm32-wasip1
+// Builds `fig-config-cli` (fig's Rust workspace, bindings/rust) for wasm32-wasip1
 // with its `wasi-host` feature — so, unlike release-binaries.yml's
 // standalone WASI artifact, this module carries no format and asks its host
 // for every one — then copies the result into wasm/fig-wasi.wasm, and the
@@ -30,7 +30,7 @@ function cargo(args) {
 // `@diaryx/fig`'s JavaScript languages to the CLI in-process
 // (rust/fig-cli/src/host_languages.rs), as the library package serves them
 // to its own module.
-cargo(["build", "-p", "fig-cli", "--bin", "fig", "--profile", "wasm", "--target", "wasm32-wasip1", "--features", "wasi-host"]);
+cargo(["build", "-p", "fig-config-cli", "--bin", "fig", "--profile", "wasm", "--target", "wasm32-wasip1", "--features", "wasi-host"]);
 
 const wasmSrc = join(workspace, "target", "wasm32-wasip1", "wasm", "fig.wasm");
 const wasmDestDir = join(pkgDir, "wasm");

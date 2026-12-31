@@ -11,7 +11,7 @@ resolver = "3"
 #   helper wire, the C ABI's logic), on `fig-kit`. It carries no language:
 #   its registry starts empty, and a program registers the languages it uses.
 # - `fig` and `fig-macros`: the published binding, on `fig-core`.
-# - `fig-cli` (`fig`, `fig-lsp`), `fig-capi` (the C ABI) and `fig-conform`
+# - `fig-config-cli` (`fig`, `fig-lsp`), `fig-capi` (the C ABI) and `fig-conform`
 #   (fig-conformance's adapter), each registering all ten at startup.
 # - `fig-abi` (fig.h's records), `fig-kit-capi` (the kit's `fig_kit_*`
 #   exports, and alone the `fig-kit.wasm` the TypeScript kit answers
@@ -76,7 +76,7 @@ fig-dotenv = { path = "languages/dotenv", version = "7.1.0", default-features = 
 fig-properties = { path = "languages/properties", version = "7.1.0", default-features = false }
 fig-plist = { path = "languages/plist", version = "7.1.0", default-features = false }
 fig-nestedtext = { path = "languages/nestedtext", version = "7.1.0", default-features = false }
-# fig-cli's command line. `derive` for its declaration; the default
+# fig-config-cli's command line. `derive` for its declaration; the default
 # features (std, color, help, usage, error-context, suggestions) for the
 # usage errors and `--help` pages it prints.
 clap = { version = "4.6", features = ["derive"] }

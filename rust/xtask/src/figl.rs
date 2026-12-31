@@ -69,7 +69,7 @@ pub fn run(check: bool) -> crate::Result {
 
 /// Build the CLI and return the path of the binary that build wrote.
 fn build_fig(root: &Path) -> crate::Result<PathBuf> {
-    let args = ["build", "--quiet", "--message-format=json-render-diagnostics", "-p", "fig-cli", "--bin", "fig"];
+    let args = ["build", "--quiet", "--message-format=json-render-diagnostics", "-p", "fig-config-cli", "--bin", "fig"];
     eprintln!("· cargo {}", args.join(" "));
     // stdout is cargo's messages, read below; stderr is passed through.
     let out = Command::new("cargo")

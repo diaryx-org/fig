@@ -30,8 +30,8 @@
 
             # The CLI crate only (`fig` and `fig-lsp`); the core and the
             # languages are its dependencies.
-            cargoBuildFlags = [ "-p" "fig-cli" ];
-            cargoTestFlags = [ "-p" "fig-cli" ];
+            cargoBuildFlags = [ "-p" "fig-config-cli" ];
+            cargoTestFlags = [ "-p" "fig-config-cli" ];
 
             meta = {
               description = "Format-preserving config-file parser/editor (YAML, JSON, TOML, ZON, INI, ...)";

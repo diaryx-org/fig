@@ -1,5 +1,5 @@
 [package]
-name = "fig-cli"
+name = "fig-config-cli"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -7,7 +7,7 @@ license.workspace = true
 description = "The `fig` command-line tool: read, edit in place, format, convert and check JSON, YAML, TOML, ZON, figl, INI, dotenv, properties, plist and NestedText."
 repository = "https://github.com/diaryx-org/fig"
 homepage = "https://github.com/diaryx-org/fig"
-documentation = "https://docs.rs/fig-cli"
+documentation = "https://docs.rs/fig-config-cli"
 readme = "README.md"
 keywords = ["config", "fig", "cli", "yaml", "json"]
 categories = ["command-line-utilities", "config"]
@@ -18,6 +18,10 @@ include = [
     "LICENSE-MIT",
     "LICENSE-APACHE",
 ]
+
+# The package is not `fig-cli` because that is another project's on crates.io.
+[lib]
+name = "fig_cli"
 
 [[bin]]
 name = "fig"

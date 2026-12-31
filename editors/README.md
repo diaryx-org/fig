@@ -81,7 +81,7 @@ squiggles. It is a thin shell — the parser stays the source of truth.
 Build it (it comes with the CLI):
 
 ```sh
-cargo build --release -p fig-cli   # produces target/release/fig-lsp
+cargo build --release -p fig-config-cli   # produces target/release/fig-lsp
 target/release/fig-lsp             # run it standalone on stdio (for manual testing)
 ```
 

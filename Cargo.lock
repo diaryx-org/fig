@@ -152,7 +152,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "fig-cli"
+name = "fig-config-cli"
 version = "7.1.0"
 dependencies = [
  "clap",

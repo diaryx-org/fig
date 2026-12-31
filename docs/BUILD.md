@@ -23,7 +23,7 @@ Put these commands into the terminal and run them:
 ```bash
 git clone https://github.com/diaryx-org/fig
 cd fig
-cargo build --release -p fig-cli
+cargo build --release -p fig-config-cli
 ```
 
 Now the code is compiled! Nothing else is needed: fig is Rust throughout, with
@@ -42,7 +42,7 @@ carries none: a program registers the formats it uses, and each language
 builds as a library of its own (see [Languages](../languages/README.md)), so a
 program that wants a smaller audit surface links only those. One format is
 opt-**in** on the CLI: `canonical`, fig's oracle format for testing
-(`cargo build --release -p fig-cli --features canonical`).
+(`cargo build --release -p fig-config-cli --features canonical`).
 </details>
 
 In the `fig` folder, a new folder called `target` has been created.
@@ -88,7 +88,7 @@ sudo mv target/release/fig /usr/local/bin
 ```bash
 cd fig
 git pull
-cargo build --release -p fig-cli
+cargo build --release -p fig-config-cli
 mv target/release/fig ~/.local/bin
 ```
 
@@ -122,7 +122,7 @@ homebrew = {
 If you want,
 you can make changes to the code (the core is in `rust/fig-core`, the command
 line in `rust/fig-cli`, each format in `languages/<name>/rust`)
-and then run `cargo build --release -p fig-cli` again to see how your changes affected the `fig` binary.
+and then run `cargo build --release -p fig-config-cli` again to see how your changes affected the `fig` binary.
 
 If you make changes and want to share them with me,
 be sure to follow the instructions [here](CONTRIBUTING.md).

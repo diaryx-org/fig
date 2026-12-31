@@ -71,7 +71,7 @@ your machine than expected; see
 
 `npm run build` compiles the same `fig` CLI source (`rust/fig-cli`) to a WASI
 preview1 module (a real `_start` command, not a library) with cargo, for
-`wasm32-wasip1`. The module this package ships is built with fig-cli's
+`wasm32-wasip1`. The module this package ships is built with fig-config-cli's
 `wasi-host` feature, which carries no language, and `bin/fig.mjs` runs it under Node's built-in `node:wasi`, wiring `argv`,
 `env` and stdio straight through so piping and redirection behave like the
 native binary. It preopens the real working directory at its own path

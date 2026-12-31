@@ -21,7 +21,7 @@ another build left. The repro above passes with `CARGO_TARGET_DIR`, with
 workspace's `target/`; they are outside this task.
 
 **Where.** `rust/xtask/src/figl.rs`, `run`, behind both `sync-figl` and
-`check-figl`. It builds the CLI with `cargo build -p fig-cli --bin fig`,
+`check-figl`. It builds the CLI with `cargo build -p fig-config-cli --bin fig`,
 which writes to `$CARGO_TARGET_DIR` when that is set, and then runs
 `root.join("target/debug/fig")` whatever cargo was told. `abi.rs` already
 asks where cargo builds, in `target_dir` (`$CARGO_TARGET_DIR`, else the
@@ -31,7 +31,7 @@ workspace's `target/`); `figl.rs` does not use it.
 
 ```sh
 CARGO_TARGET_DIR=$(mktemp -d) cargo xtask check-figl
-# · cargo build --quiet -p fig-cli --bin fig
+# · cargo build --quiet -p fig-config-cli --bin fig
 # sync-figl: failed to run `fig get -o yaml …/figl/ci.figl`: No such file or directory (os error 2)
 # … the same for every mapping; exit 1
 ```

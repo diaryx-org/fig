@@ -63,7 +63,7 @@ try {
   if (err.code === "ENOENT") {
     // Only reachable running from a checkout, not from an installed/packed
     // package — `wasm/` is git-ignored and only populated by
-    // `npm run build` (scripts/build-wasm.mjs builds fig-cli for
+    // `npm run build` (scripts/build-wasm.mjs builds fig-config-cli for
     // wasm32-wasip1 and copies the result here). A published tarball always has it (see the
     // `files` allowlist in package.json), so this is a local-dev-only error.
     console.error(`fig: ${wasmPath} not found — run \`npm run build\` first (needs cargo and the wasm32-wasip1 target).`);

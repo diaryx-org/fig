@@ -165,7 +165,9 @@ refused as a malformed table; its side facts no longer need to be in order.
 A minor, though one commit is listed as breaking: what it changes is the
 arguments of six functions inside `fig-core`'s editor
 (`splice::comment_block_start` and five of `regions`), which nothing published
-outside fig calls. From this release `fig-cli` is on crates.io too.
+outside fig calls. The CLI's crate was to be on crates.io from this release, as
+`fig-cli`; that name is another project's there, so it is not. It is published
+from 7.1.1, as `fig-config-cli`.
 
 ## v7.0.1 — 2026-12-09
 

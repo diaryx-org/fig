@@ -76,11 +76,11 @@ Building fig needs a Rust toolchain (1.88 or newer), not Zig. Every
 
 | 6.x | 7.0 |
 | --- | --- |
-| `zig build` | `cargo build -p fig-cli` (the CLI and `fig-lsp`, in `target/debug/`) |
-| `zig build -Doptimize=ReleaseSafe` | `cargo build --release -p fig-cli` |
+| `zig build` | `cargo build -p fig-config-cli` (the CLI and `fig-lsp`, in `target/debug/`) |
+| `zig build -Doptimize=ReleaseSafe` | `cargo build --release -p fig-config-cli` |
 | `zig build -D<name>=false` | gone: the CLI carries all ten formats; the C library carries none |
 | `zig build c`, `zig build c-languages` | `cargo rustc -p fig-capi …`, `cargo rustc -p fig-lang-export --features <name> …` (above) |
-| `zig build wasi` | `cargo build --release -p fig-cli --bin fig --target wasm32-wasip1` |
+| `zig build wasi` | `cargo build --release -p fig-config-cli --bin fig --target wasm32-wasip1` |
 | `zig build check` | `ship ci` |
 | `zig build version-sync`, `abi-check`, `semver-check`, `check-figl` | `cargo xtask version-sync`, `abi-check`, `semver-check`, `check-figl` |
 | `zig-out/` | `target/` |

@@ -3,7 +3,7 @@ name: Homebrew
 # shared with twig and moid and live in the reusable workflow at
 # diaryx-org/.github; only what makes fig different is below.
 #
-# The CLI is the `fig-cli` crate of the workspace, whose binary is `fig`.
+# The CLI is the `fig-config-cli` crate of the workspace, whose binary is `fig`.
 #
 # Linux binaries come from this workflow (not release-binaries.yml) because
 # bump-formula needs them ready in the same run, via `needs:`, before it
@@ -33,7 +33,7 @@ jobs:
       name: fig
       desc: Parse, edit, and convert config files while preserving comments. Supports JSON, YAML, TOML, and more.
       language: rust
-      cargo-package: fig-cli
+      cargo-package: fig-config-cli
     secrets:
       TAP_APP_ID: ${{ secrets.TAP_APP_ID }}
       TAP_APP_KEY: ${{ secrets.TAP_APP_KEY }}

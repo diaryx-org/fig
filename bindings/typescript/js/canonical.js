@@ -35,7 +35,7 @@
 //
 // The compiled form is a parse/print pair with no editor, so `caps.edit` is
 // off and there is no `syntax`. Spans are byte offsets, 0-based, `[start,
-// end)`. The compiled form is opt-in (`cargo build -p fig-cli --features
+// end)`. The compiled form is opt-in (`cargo build -p fig-config-cli --features
 // canonical`), which `fig lang check js-canonical --against canonical` needs.
 import * as fig from "@diaryx/fig/kit";
 import * as G from "@diaryx/fig/kit/grammar";

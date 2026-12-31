@@ -39,7 +39,7 @@ jobs.windows.steps[]
 > name = Build Windows x86_64
 > shell = pwsh
 > run = '''
-cargo build --release -p fig-cli --bin fig --target x86_64-pc-windows-msvc
+cargo build --release -p fig-config-cli --bin fig --target x86_64-pc-windows-msvc
 Compress-Archive -Path target/x86_64-pc-windows-msvc/release/fig.exe -DestinationPath fig-windows-x86_64.zip
 
 '''
@@ -66,7 +66,7 @@ jobs.wasi.steps[]
 > # its host for each).
 > name = Build WASI module
 > run = '''
-cargo build --release -p fig-cli --bin fig --target wasm32-wasip1
+cargo build --release -p fig-config-cli --bin fig --target wasm32-wasip1
 cp target/wasm32-wasip1/release/fig.wasm fig-wasi.wasm
 
 '''

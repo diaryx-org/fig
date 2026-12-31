@@ -1,6 +1,6 @@
 name = Release (crate)
 
-# Publish the crates.io crates (fig-kit, fig-core and fig-cli, from rust/; fig
+# Publish the crates.io crates (fig-kit, fig-core and fig-config-cli, from rust/; fig
 # and fig-macros, from bindings/rust; and each language's crate, from
 # languages/<name>/), all members of the repository's one Cargo workspace.
 # The macOS and Linux CLI binaries + Homebrew tap bump are a separate
@@ -78,7 +78,7 @@ echo "version $want matches tag $GITHUB_REF_NAME"
 > # dependencies aren't already indexed, so the order is:
 > #   fig-kit -> fig-core -> fig-macros -> fig -> each language (fig-json, ...),
 > #   which depends on fig-kit and, behind its default `fig` feature, on fig
-> #   -> fig-cli, which depends on fig-core and every language
+> #   -> fig-config-cli, which depends on fig-core and every language
 > # (fig-core's and fig's dev-dependencies on the languages are by path alone,
 > # so `cargo publish` drops them.) fig-capi, fig-conform and the
 > # rest of the workspace's tooling are not published.
@@ -121,6 +121,6 @@ publish fig
 for dir in languages/*/; do
   publish "fig-$(basename "$dir")"
 done
-publish fig-cli
+publish fig-config-cli
 
 '''

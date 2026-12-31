@@ -15,7 +15,7 @@ This directory, with each language's `rust/` in its package under
 when the Zig was deleted. The port was file for file: many `.rs` files still
 start with `//! Port of <zig path>`, naming a file that is now only in the
 history, and keep the Zig file's names and doc comments. It needs no C to
-build, and uses no crates outside `std` but one: `fig-cli` reads its command
+build, and uses no crates outside `std` but one: `fig-config-cli` reads its command
 line with clap, so its usage errors and `--help` pages are clap's (the rules
 they enforce, and everything else the CLI prints, were the Zig's).
 
@@ -24,7 +24,7 @@ they enforce, and everything else the CLI prints, were the Zig's).
 | `fig-kit` | `rust/fig-kit` | `kit/` (the node table, AST, `Document`, the `Language` trait, the shared rules) and fig's error type; depends on nothing | 10,600 |
 | `fig-json`, `fig-yaml`, … (ten) | `languages/<name>/rust` | each language's `languages/<name>/src/`, on `fig-kit` alone; its `fig` binding API behind its default `fig` feature | 35,300 |
 | `fig-core` | `rust/fig-core` | `src/editor*`, `src/serialize.zig`, `src/canonical/`, `src/materialize.zig`, `src/lossless.zig`, `src/flat_strip.zig`, `src/diagnostics.zig`, `src/patch.zig`, `src/contract/` (the registry, the helper wire, the host), and the logic of `src/c_api.zig` (`api`), on `fig-kit` (re-exported as `fig_core::kit`); it carries no language | 18,400 |
-| `fig-cli` | `rust/fig-cli` | `src/cli/*.zig` (the `fig` binary) and `src/lsp/main.zig` (`fig-lsp`) | 9,600 |
+| `fig-config-cli` | `rust/fig-cli` | `src/cli/*.zig` (the `fig` binary) and `src/lsp/main.zig` (`fig-lsp`) | 9,600 |
 | `fig-conform` | `rust/fig-conform` | new: fig-conformance's JSON-lines adapter over `fig-core` | 1,000 |
 | `fig-capi` | `rust/fig-capi` | the C ABI: every function in `bindings/c/include/fig.h`, as a static and shared library (`libfig`) and as the wasm module the TypeScript binding loads | 4,800 |
 | `fig-abi` | `rust/fig-abi` | new: `fig.h`'s records, shared by the C ABI's crates | 600 |
@@ -85,7 +85,7 @@ From the repository root:
 
 ```sh
 cargo test --workspace --all-features
-cargo build --release -p fig-cli -p fig-conform
+cargo build --release -p fig-config-cli -p fig-conform
 
 # The edit fixtures:
 node tools/edit-fixtures.mjs --command target/release/fig-conform

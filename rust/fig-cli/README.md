@@ -1,11 +1,11 @@
-# fig-cli
+# fig-config-cli
 
 The `fig` command-line tool: read, edit in place, format, convert and check
 configuration files in JSON, YAML, TOML, ZON, figl, INI, dotenv, properties,
 plist and NestedText. An edit changes only the bytes it is about, so comments,
 key order, quoting and blank lines elsewhere stay as they were.
 
-    cargo install fig-cli
+    cargo install fig-config-cli
 
 ```console
 $ fig get config.yaml server.port          # print one value

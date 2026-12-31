@@ -72,7 +72,7 @@ verify_after_bump = true
 tag_starts
 > *
 > > workflow = release.yml
-> > does = uploads fig-kit, fig-core, fig-macros, fig, the ten language crates and fig-cli to crates.io
+> > does = uploads fig-kit, fig-core, fig-macros, fig, the ten language crates and fig-config-cli to crates.io
 > *
 > > workflow = release-npm.yml
 > > does = publishes @diaryx/fig and each language's package to npm
@@ -114,7 +114,7 @@ job
 > *
 > > id = test-defaults
 > > name = Test (default features)
-> > run = cargo test --quiet -p fig-kit -p fig-core -p fig-cli -p fig-capi -p fig-conform
+> > run = cargo test --quiet -p fig-kit -p fig-core -p fig-config-cli -p fig-capi -p fig-conform
 > *
 > > # Verus over the code that carries proofs (docs/testing.md). Skipped with a
 > > # note where there is no Verus, as on the workflow's runners.
@@ -161,7 +161,7 @@ RUSTDOCFLAGS="-D rustdoc::broken_intra_doc_links -A rustdoc::private_intra_doc_l
 > > id = cli
 > > name = CLI checks
 > > run = '''
-cargo build --quiet -p fig-cli --bin fig
+cargo build --quiet -p fig-config-cli --bin fig
 sh tools/cli-args-check.sh "$PWD/target/debug/fig"
 sh tools/cli-patch-check.sh "$PWD/target/debug/fig"
 sh tools/cli-lang-check.sh "$PWD/target/debug/fig"

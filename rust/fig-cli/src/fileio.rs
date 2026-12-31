@@ -7,6 +7,7 @@
 
 use std::fs::{File, OpenOptions};
 use std::io::{IsTerminal, Read, Seek, SeekFrom, Write};
+use std::sync::OnceLock;
 
 use fig_core::{err, Error, Result};
 
@@ -71,7 +72,14 @@ pub fn get_input(file_path: Option<&str>, mode: OpenMode) -> Result<Input> {
     }
 }
 
+/// Standard input's bytes, once read. An action may ask for its file more than
+/// once (to sniff its format, then to edit it), and a pipe gives them once.
+static STDIN: OnceLock<Vec<u8>> = OnceLock::new();
+
 pub fn read_all(file: &mut Input) -> Result<Vec<u8>> {
+    if let (Input::Stdin, Some(read)) = (&*file, STDIN.get()) {
+        return Ok(read.clone());
+    }
     let mut out = Vec::new();
     // Standard input is read from where it stands, never rewound: its offset
     // belongs to whoever opened the redirection. A file this process opened
@@ -88,15 +96,22 @@ pub fn read_all(file: &mut Input) -> Result<Vec<u8>> {
     if out.len() > MAX_SIZE {
         return Err(err!(StreamTooLong));
     }
+    if let Input::Stdin = file {
+        let _ = STDIN.set(out.clone());
+    }
     Ok(out)
 }
 
 impl Input {
     /// Replace the file's whole content in place: `bytes` from offset 0, then
-    /// the length cut to theirs.
+    /// the length cut to theirs. Standard input has no place to write back to,
+    /// so its new content is printed on standard output.
     pub fn rewrite(&mut self, bytes: &[u8]) -> Result<()> {
         match self {
-            Input::Stdin => Err(err!(NotOpenForWriting)),
+            Input::Stdin => {
+                let mut o = std::io::stdout().lock();
+                o.write_all(bytes).and_then(|()| o.flush()).map_err(|_| err!(WriteFailed))
+            }
             Input::File(f) => {
                 f.seek(SeekFrom::Start(0)).map_err(|e| io_error(&e))?;
                 f.write_all(bytes).map_err(|e| io_error(&e))?;

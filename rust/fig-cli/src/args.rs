@@ -657,7 +657,7 @@ struct ReplaceArgs {
     #[command(flatten)]
     reading: ValueReading,
 
-    /// The file to edit
+    /// The file to edit; `-` edits stdin and prints the result
     file: String,
 
     /// Where the value to replace is
@@ -674,7 +674,7 @@ struct ReplaceArgs {
 
 #[derive(Args, Debug)]
 struct RenameArgs {
-    /// The file to edit
+    /// The file to edit; `-` edits stdin and prints the result
     file: String,
 
     /// Where the key to rename is
@@ -702,7 +702,7 @@ struct SetArgs {
     #[command(flatten)]
     reading: ValueReading,
 
-    /// The file to edit, or to create
+    /// The file to edit, or to create; `-` edits stdin and prints the result
     file: String,
 
     /// Where to set the value
@@ -722,7 +722,7 @@ struct InsertArgs {
     #[command(flatten)]
     reading: ValueReading,
 
-    /// The file to edit
+    /// The file to edit; `-` edits stdin and prints the result
     file: String,
 
     /// The slot to create
@@ -739,7 +739,7 @@ struct InsertArgs {
 
 #[derive(Args, Debug)]
 struct DeleteArgs {
-    /// The file to edit
+    /// The file to edit; `-` edits stdin and prints the result
     file: String,
 
     /// What to remove
@@ -768,7 +768,7 @@ struct CommentArgs {
     #[arg(long)]
     get: bool,
 
-    /// The file to edit
+    /// The file to edit; `-` edits stdin and prints the result
     file: String,
 
     /// The node the comment is on

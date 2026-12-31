@@ -101,7 +101,10 @@ shell may read `[...]` as a glob. `fig get <file> -o gron` prints
 every path in a file with its value.
 
 Edits are made in place, and only the edited span changes: comments,
-key order, quoting and blank lines elsewhere stay as they were. Only
+key order, quoting and blank lines elsewhere stay as they were. An
+edit of `-` prints the edited document on stdout instead; it has no
+extension, so name its format (`fig --lang yaml set - a 1`) or fig
+goes by what it holds. Only
 `patch` previews (`--dry-run`, `--diff`); for the other edits, `get`
 the value first or diff the file afterward.
 

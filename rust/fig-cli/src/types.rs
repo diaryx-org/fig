@@ -643,8 +643,8 @@ pub fn edit_path(config: &CliConfig) -> Option<&[PathSeg]> {
 /// The single file `config`'s action parses, and the format to parse it as —
 /// `None` where the action resolves that itself (`--detect` sniffing). What
 /// `main` hands `parse_dispatch::check_one` to locate a parse failure that
-/// escaped the action unreported. `None` for stdin, which cannot be read twice,
-/// and for everything `target_file` is `None` for.
+/// escaped the action unreported. `None` for everything `target_file` is
+/// `None` for.
 pub struct ParseTarget<'a> {
     pub file: &'a str,
     pub format: Option<Format>,
@@ -654,7 +654,7 @@ pub fn parse_target(config: &CliConfig) -> Option<ParseTarget<'_>> {
     fn of(file: &str, detect: bool, format: Format) -> ParseTarget<'_> {
         ParseTarget { file, format: if detect { None } else { Some(format) } }
     }
-    let t = match &config.options {
+    Some(match &config.options {
         CliActionOptions::Replace(o) | CliActionOptions::Rename(o) => of(&o.file, o.detect, o.format),
         CliActionOptions::Set(o) => of(&o.file, o.detect, o.format),
         CliActionOptions::Insert(o) => of(&o.file, o.detect, o.format),
@@ -669,11 +669,7 @@ pub fn parse_target(config: &CliConfig) -> Option<ParseTarget<'_>> {
         | CliActionOptions::Check(_)
         | CliActionOptions::Lang(_)
         | CliActionOptions::External(_) => return None,
-    };
-    if t.file == "-" {
-        return None;
-    }
-    Some(t)
+    })
 }
 
 /// Result of mapping a file extension to a parse strategy.

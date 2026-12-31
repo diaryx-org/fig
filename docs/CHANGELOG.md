@@ -134,6 +134,34 @@ _No commits since the last tag._
 
 <!-- git-cliff:end -->
 
+## v7.1.0 — 2026-12-30
+
+### Added
+
+- **core** — prove the table check and the region cuts with Verus ([`a2c521c`](https://github.com/diaryx-org/fig/commit/a2c521cc9028977febc8599ba29d14272b3dc3d9))
+- **kit** — prove the side lists, and check the table a print is handed ([`7a87b3b`](https://github.com/diaryx-org/fig/commit/7a87b3b25bbc0b44b7491845d20f72d828b5ac69))
+- **cli** — an edit of `-` edits stdin and prints the result ([`de062b6`](https://github.com/diaryx-org/fig/commit/de062b6d51df87121d2279f8f477672af7a45cc3))
+
+### Fixed
+
+- **core** — keep the comments an edit has no business taking ([`3ab6c13`](https://github.com/diaryx-org/fig/commit/3ab6c135a5cdd79cb0fd99e63c9901a3988ae459))
+- **nushell** — the plugin's fig-figl pin follows the workspace version ([`97960e2`](https://github.com/diaryx-org/fig/commit/97960e2133aa7fe0bc126e897ccaef78a30ccafe))
+
+### Changed
+
+- share what two files each wrote out, and drop code nothing calls ([`a7a164b`](https://github.com/diaryx-org/fig/commit/a7a164b653ca830b4c59e11bc4f70a421647e47f))
+- **cli** — the command is a library, `fig_cli::main` ([`8ae9e66`](https://github.com/diaryx-org/fig/commit/8ae9e665874edf25d57cad06aa1da88d84f868b8))
+
+### Behavioural changes
+
+- printing a host's table that a parse's check would refuse
+(a child before its parent, a text out of range, a side fact of no row) is
+refused as a malformed table; its side facts no longer need to be in order.
+
+- `fig set - PATH VALUE`, and the other edits given `-`, now
+  print the edited document. They used to fail with `NotOpenForWriting`.
+
+
 A minor, though one commit is listed as breaking: what it changes is the
 arguments of six functions inside `fig-core`'s editor
 (`splice::comment_block_start` and five of `regions`), which nothing published

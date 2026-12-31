@@ -1795,6 +1795,31 @@
       "steps": [
         { "op": "setValue", "args": [["a"],"hi"], "expect": { "ok": true, "source": "k:\na: hi # note\n" } }
       ]
+    },
+    {
+      "id": "a block scalar on the line below its key keeps its header comment",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "a:\n  | # note\n  x\nb: 1\n",
+      "steps": [
+        { "op": "setValue", "args": [["a"],"hi"], "expect": { "ok": true, "source": "a: hi # note\nb: 1\n" } }
+      ]
+    },
+    {
+      "id": "a comment on the key's line and one on the block scalar's header below it are both kept",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "a: # one\n  | # two\n  x\nb: 1\n",
+      "steps": [
+        { "op": "setValue", "args": [["a"],"hi"], "expect": { "ok": true, "source": "# two\na: hi # one\nb: 1\n" } }
+      ]
+    },
+    {
+      "id": "an item whose first key has an anchor keeps its other entries",
+      "note": "Refused as inconsistent indentation: the item was taken to begin at `a`, past `&x`.",
+      "source": "- &x a: 1\n  b: 2\n",
+      "steps": [
+        { "op": "setValue", "args": [[0, "b"], 3], "expect": { "ok": true, "source": "- &x a: 1\n  b: 3\n" } },
+        { "op": "insertValue", "args": [[0], "c", 4], "expect": { "ok": true, "source": "- &x a: 1\n  b: 3\n  c: 4\n" } }
+      ]
     }
   ]
 }

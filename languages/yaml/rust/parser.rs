@@ -67,6 +67,8 @@ struct OpenContainer<'s> {
     building_explicit_key: bool,
     /// Source column of the `?` indicator while `building_explicit_key`.
     explicit_key_col: usize,
+    /// Where that `?` ends.
+    explicit_key_end: usize,
 }
 
 impl<'s> OpenContainer<'s> {
@@ -88,6 +90,7 @@ impl<'s> OpenContainer<'s> {
             explicit_awaiting_value: false,
             building_explicit_key: false,
             explicit_key_col: 0,
+            explicit_key_end: 0,
         }
     }
 }
@@ -705,7 +708,10 @@ impl<'s, 't> Parser<'s, 't> {
                         m.pending_key = Some(null_key);
                         m.explicit_awaiting_value = true;
                     }
-                    if !self.container_stack.is_empty() && self.cur().explicit_awaiting_value {
+                    // One with a property before it on its line is an entry of an
+                    // empty key instead (`&a : x`).
+                    let has_props = self.pending_prop_on_line_of(self.peek().span.start);
+                    if !has_props && !self.container_stack.is_empty() && self.cur().explicit_awaiting_value {
                         // A standalone `:` supplying the value for an explicit key.
                         let colon = self.advance();
                         let c = self.cur_mut();
@@ -807,6 +813,7 @@ impl<'s, 't> Parser<'s, 't> {
                         self.parse_mapping_value(false)?;
                     } else {
                         self.attach_deferred_value(node_id)?;
+                        self.require_value_end()?;
                     }
                 }
                 TK::Tag | TK::Anchor => {
@@ -950,14 +957,12 @@ impl<'s, 't> Parser<'s, 't> {
                 if self.is_mapping_start() {
                     // `- &a a: b`: the property is the key's, not the item
                     // mapping's (see `hold_key_line_props`).
-                    let held = self.hold_key_line_props();
-                    let mapping_id = self.open_container(ContainerKind::Mapping, self.peek().span.start)?;
-                    self.container_by_id(mapping_id).continues_sequence_item = true;
-                    self.release_key_line_props(held);
+                    self.open_compact_mapping()?;
                     self.parse_mapping_entry()?;
                 } else {
                     let value_id = self.parse_scalar()?;
                     self.finish_value(value_id)?;
+                    self.require_value_end()?;
                 }
             }
             TK::BlockHeader => {
@@ -974,11 +979,13 @@ impl<'s, 't> Parser<'s, 't> {
                 } else {
                     let value_id = self.parse_alias()?;
                     self.finish_value(value_id)?;
+                    self.require_value_end()?;
                 }
             }
             TK::FlowSeqStart | TK::FlowMapStart => {
                 let value_id = self.parse_flow_node()?;
                 self.finish_value(value_id)?;
+                self.require_value_end()?;
             }
             TK::ExplicitKey => {
                 // A sequence entry whose value is an explicit-key mapping (`- ? k`).
@@ -987,9 +994,9 @@ impl<'s, 't> Parser<'s, 't> {
                 self.parse_explicit_key()?;
             }
             TK::Colon => {
-                // A sequence entry whose value is an empty-key mapping (`- : v`).
-                let mapping_id = self.open_container(ContainerKind::Mapping, self.peek().span.start)?;
-                self.container_by_id(mapping_id).continues_sequence_item = true;
+                // A sequence entry whose value is an empty-key mapping
+                // (`- : v`), whose key a property here is on (`- &a : v`).
+                self.open_compact_mapping()?;
                 self.parse_empty_key_entry()?;
             }
             TK::Dash => {
@@ -1024,6 +1031,20 @@ impl<'s, 't> Parser<'s, 't> {
         if let Some(t) = held.tag {
             self.pending_tag = Some(t);
         }
+    }
+
+    /// Opens the mapping whose first entry is on the line of the `-` or `?` it
+    /// is the item or key of, with that entry's key next. It begins at the
+    /// key's own properties: that is the column its later entries are at
+    /// (`- &a a: 1` over `  b: 2`).
+    fn open_compact_mapping(&mut self) -> Result<()> {
+        let held = self.hold_key_line_props();
+        let props = [held.anchor.map(|a| a.span.start), held.tag.map(|t| t.span.start)];
+        let start = props.into_iter().flatten().fold(self.peek().span.start, usize::min);
+        let id = self.open_container(ContainerKind::Mapping, start)?;
+        self.container_by_id(id).continues_sequence_item = true;
+        self.release_key_line_props(held);
+        Ok(())
     }
 
     fn parse_mapping_entry(&mut self) -> Result<()> {
@@ -1148,6 +1169,7 @@ impl<'s, 't> Parser<'s, 't> {
             let m = self.container_by_id(mapping_id);
             m.building_explicit_key = true;
             m.explicit_key_col = col;
+            m.explicit_key_end = marker.span.end;
             return Ok(());
         }
         let key_id = match self.peek().kind {
@@ -1164,8 +1186,7 @@ impl<'s, 't> Parser<'s, 't> {
                         m.building_explicit_key = true;
                         m.explicit_key_col = col;
                     }
-                    let key_map_id = self.open_container(ContainerKind::Mapping, self.peek().span.start)?;
-                    self.container_by_id(key_map_id).continues_sequence_item = true;
+                    self.open_compact_mapping()?;
                     self.parse_mapping_entry()?;
                     return Ok(());
                 }
@@ -1219,8 +1240,7 @@ impl<'s, 't> Parser<'s, 't> {
                     m.building_explicit_key = true;
                     m.explicit_key_col = col;
                 }
-                let key_map_id = self.open_container(ContainerKind::Mapping, self.peek().span.start)?;
-                self.container_by_id(key_map_id).continues_sequence_item = true;
+                self.open_compact_mapping()?;
                 self.parse_empty_key_entry()?;
                 return Ok(());
             }
@@ -1242,8 +1262,11 @@ impl<'s, 't> Parser<'s, 't> {
     /// Parses a block mapping entry whose key is empty (`: value`). The current
     /// token is the `:`; the key is the null node.
     fn parse_empty_key_entry(&mut self) -> Result<()> {
+        // `&a : x` anchors the empty key.
+        let held = self.hold_key_line_props();
         let mapping_id = self.ensure_container(ContainerKind::Mapping)?;
         self.close_pending_empty_value()?;
+        self.release_key_line_props(held);
 
         let colon = self.advance(); // `:`
         let key_id = self.add_node(NodeKind::Null, Span::new(colon.span.start, colon.span.start))?;
@@ -1668,7 +1691,8 @@ impl<'s, 't> Parser<'s, 't> {
     fn current_awaits_value(&self) -> bool {
         let Some(c) = self.container_stack.last() else { return false };
         match c.kind {
-            ContainerKind::Mapping => c.pending_key.is_some(),
+            // Its value, or the key a `?` alone on its line left to the next.
+            ContainerKind::Mapping => c.pending_key.is_some() || c.building_explicit_key,
             ContainerKind::Sequence => c.pending_sequence_item,
         }
     }
@@ -1752,22 +1776,59 @@ impl<'s, 't> Parser<'s, 't> {
         Ok(())
     }
 
+    /// Give the empty value about to be built the properties parked for a
+    /// container (`k: &a` over `&b c: d`): there is none, so they are its own,
+    /// and a second of one kind is a duplicate. One from before `from`, where
+    /// the value would begin, is an earlier value's second.
+    fn claim_parked_props(&mut self, from: usize) -> Result<()> {
+        if let Some(a) = self.container_anchor.take() {
+            if a.span.start < from || self.pending_anchor.replace(a).is_some() {
+                return Err(self.fail_at(err!(DuplicateProperty), Code::DuplicateProperty, a.span));
+            }
+        }
+        if let Some(t) = self.container_tag.take() {
+            if t.span.start < from || self.pending_tag.replace(t).is_some() {
+                return Err(self.fail_at(err!(DuplicateProperty), Code::DuplicateProperty, t.span));
+            }
+        }
+        Ok(())
+    }
+
     fn close_pending_empty_value(&mut self) -> Result<()> {
         let Some(parent) = self.container_stack.last().copied() else { return Ok(()) };
         match parent.kind {
             ContainerKind::Sequence => {
                 if parent.pending_sequence_item {
                     let span = parent.pending_sequence_item_span.unwrap_or(0);
+                    self.claim_parked_props(span)?;
                     let value_id = self.add_node(NodeKind::Null, Span::new(span, span))?;
                     self.finish_value(value_id)?;
                 }
             }
             ContainerKind::Mapping => {
-                if parent.pending_key.is_some() {
+                // A `?` whose line and the lines after it gave no key, nor a
+                // `:`: an entry of a null key and a null value. A comment under
+                // the `?` is the next entry's.
+                let prev_parking = self.parking_container;
+                if parent.building_explicit_key {
+                    self.parking_container = true;
+                    let at = parent.explicit_key_end;
+                    let key_id = self.add_node(NodeKind::Null, Span::new(at, at))?;
+                    // Past the key's own properties (`? &a`).
+                    let end = self.w.span_of(key_id).end;
+                    let m = self.cur_mut();
+                    m.building_explicit_key = false;
+                    m.pending_key = Some(key_id);
+                    m.pending_value_span = end;
+                    m.pending_sep_span = None;
+                }
+                if let Some(parent) = self.container_stack.last().copied().filter(|c| c.pending_key.is_some()) {
                     self.cur_mut().explicit_awaiting_value = false;
+                    self.claim_parked_props(parent.pending_value_span)?;
                     let value_id = self.add_node(NodeKind::Null, Span::new(parent.pending_value_span, parent.pending_value_span))?;
                     self.finish_value(value_id)?;
                 }
+                self.parking_container = prev_parking;
             }
         }
         Ok(())
@@ -2099,8 +2160,13 @@ impl<'s, 't> Parser<'s, 't> {
                     });
                 }
             }
+            // One in flow is anchored where the entry ends, past its properties
+            // and any comment (`[k: &a # c`, then `]`): it covers them alone.
+            let before = [tag.map(|t| t.span.end), anchor.map(|a| a.span.end)].into_iter().flatten().max();
             if let Some(b) = after {
                 node_span = b;
+            } else if let Some(end) = before {
+                node_span.end = end;
             }
         }
         // A `!!binary` scalar is a byte string: its text, less the line breaks
@@ -2896,6 +2962,86 @@ mod tests {
 
     fn root(doc: &Document) -> Node<'_> {
         doc.ast.node(doc.ast.root)
+    }
+
+    fn last_pair(doc: &Document) -> KeyValue {
+        let mut entry = doc.ast.child(&root(doc)).unwrap().unwrap();
+        while let Some(next) = doc.ast.next(&entry) {
+            entry = next;
+        }
+        entry.kind.as_keyvalue().unwrap()
+    }
+
+    #[test]
+    fn an_explicit_key_left_empty_ends_at_the_next_entry() {
+        for src in ["?\nb: 2\n", "? \n# c\nb: 2\n", "?\n&x b: 2\n", "?\n? b\n: 2\n"] {
+            // A path stops at a key that is no string, so the entries are walked.
+            let doc = p(src);
+            let b = last_pair(&doc);
+            assert_eq!(doc.ast.node(b.key).kind.as_string(), Some(&b"b"[..]), "{src:?}");
+            assert_eq!(doc.ast.node(b.value).kind.as_number().unwrap().raw, b"2", "{src:?}");
+            let empty = first_pair(&doc.ast, doc.ast.root);
+            assert_eq!(doc.ast.node(empty.key).kind.tag(), NodeTag::Null, "{src:?}");
+            assert_eq!(doc.ast.node(empty.value).kind.tag(), NodeTag::Null, "{src:?}");
+        }
+        assert_eq!(raw(&p("a:\n  ?\nb: 2\n"), &[k("b")]), b"2");
+        assert_eq!(raw(&p("a: 1\n?\nb: 2\n"), &[k("a")]), b"1");
+        // One with an anchor, as in the YAML test suite's PW8X.
+        let doc = p("-\n  ? &d\n-\n  ? &e\n  : &a\n");
+        assert_eq!(val(&doc, &[ix(0)]).kind.tag(), NodeTag::Mapping);
+        // The comment under the `?` is `b`'s.
+        let doc = p("?\n# c\nb: 2\n");
+        assert_eq!(doc.ast.comments(last_pair(&doc).key).leading[0].text, b"c");
+    }
+
+    #[test]
+    fn an_explicit_key_may_be_a_scalar_on_the_next_line() {
+        assert_eq!(raw(&p("?\n  a\n: 1\nb: 2\n"), &[k("a")]), b"1");
+        assert_eq!(raw(&p("?\n  a\nb: 2\n"), &[k("b")]), b"2");
+    }
+
+    #[test]
+    fn a_property_belongs_to_the_entry_it_is_written_on() {
+        let anchors = |src: &str| {
+            let doc = p(src);
+            let mut out = Vec::new();
+            for id in 0..doc.ast.node_count() as NodeId {
+                if let Some(a) = doc.ast.anchor_of(id) {
+                    out.push((String::from_utf8_lossy(a).into_owned(), doc.span_of(id).start));
+                }
+            }
+            out
+        };
+        // The empty value's, and the next key's.
+        assert_eq!(anchors("k: &a\n&b c: d\n"), [("a".into(), 3), ("b".into(), 6)]);
+        // An empty key's.
+        assert_eq!(anchors("k:\n&a : 1\n"), [("a".into(), 3)]);
+        assert_eq!(anchors("? k\n&a : 1\n"), [("a".into(), 4)]);
+        assert_eq!(anchors("- &a : 1\n"), [("a".into(), 2)]);
+        assert!(parse(b"e: &b\n &c\n:\n", Type::V1_2_2).is_err());
+        assert!(parse(b"- !a !b\n t\n-\n", Type::V1_2_2).is_err());
+    }
+
+    #[test]
+    fn a_compact_mapping_begins_at_its_first_keys_properties() {
+        for src in ["- &a a: 1\n  b: 2\n", "- !!str a: 1\n  b: 2\n", "- &a !!str a: 1\n  b: 2\n"] {
+            let doc = p(src);
+            assert_eq!(raw(&doc, &[ix(0), k("a")]), b"1", "{src:?}");
+            assert_eq!(raw(&doc, &[ix(0), k("b")]), b"2", "{src:?}");
+        }
+        assert_eq!(raw(&p("- - &a a: 1\n    b: 2\n"), &[ix(0), ix(0), k("b")]), b"2");
+        // As a key, and one with an empty key.
+        p("? &a a: 1\n  b: 2\n: 3\n");
+        p("- &a : 1\n  b: 2\n");
+    }
+
+    #[test]
+    fn nothing_may_follow_a_flow_collection_on_its_line() {
+        for src in ["- []a: 1\n", "- {} []\n", "- \"x\" b\n", "k:\n[]a: 1\n", "k:\n  {} b: 1\n", "k:\n[] []\n"] {
+            assert!(parse(src.as_bytes(), Type::V1_2_2).is_err(), "{src:?}");
+        }
+        p("k:\n  [] # c\nb: 1\n");
+        p("- [] # c\n- {}\n- \"x\" # d\n");
     }
 
     fn first_pair(ast: &AST, id: NodeId) -> KeyValue {

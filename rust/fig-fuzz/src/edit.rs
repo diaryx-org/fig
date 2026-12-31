@@ -67,6 +67,8 @@ struct Kept {
     replaced: Option<Span>,
     /// Where the line of the entry it is the value of begins.
     entry: usize,
+    /// The string written, which may hold a comment's text.
+    wrote: Vec<u8>,
     bytes: Bytes,
 }
 
@@ -129,18 +131,19 @@ fn check(ed: &Editor<'_>, entry: &Entry, before: &[u8], doc: &Document, kept: &K
     // A comment is lost when both the parse and the source have fewer of it: a
     // parse leaves some unbound (one beside an entry a later one shadows, say),
     // and a source may hold a comment's text where it is no comment.
-    let (was, is) = (dense(before), dense(after));
+    let is = dense(after);
+    let (was_lines, is_lines) = (dense_lines(before), dense_lines(after));
     let (bound_was, bound_is) = (comments(&doc.ast, None), comments(&fresh.ast, None));
     let bound_gone = kept.gone.map(|n| comments(&doc.ast, Some(n))).unwrap_or_default();
     for c in bound_was.iter().filter(|c| !c.is_empty()) {
         let bound = |of: &[Vec<u8>]| of.iter().filter(|b| *b == c).count();
-        let cut: usize = kept.cut.iter().map(|s| times(&dense(&before[s.start..s.end]), c)).sum();
+        let cut: usize = kept.cut.iter().map(|s| times(&dense_lines(&before[s.start..s.end]), c)).sum();
         let may_go = cut.max(bound(&bound_gone));
-        let (had, has) = (times(&was, c), times(&is, c));
+        let (had, has) = (times(&was_lines, c), times(&is_lines, c));
         if has + may_go < had && bound(&bound_is) + may_go < bound(&bound_was) {
             return Err(format!("the comment {:?} is lost", String::from_utf8_lossy(c)));
         }
-        if has > had && bound(&bound_is) > bound(&bound_was) {
+        if has > had + times(&dense_lines(&kept.wrote), c) && bound(&bound_is) > bound(&bound_was) {
             return Err(format!("the comment {:?} is written twice", String::from_utf8_lossy(c)));
         }
     }
@@ -149,7 +152,18 @@ fn check(ed: &Editor<'_>, entry: &Entry, before: &[u8], doc: &Document, kept: &K
         // Up to the entry's line, that is, and from the end of the scalar: a
         // comment inside the old value may now stand above the entry.
         let line = splice::line_start_before(before, s.start);
-        if !is.starts_with(&dense(&before[..kept.entry.min(line)])) || !is.ends_with(&dense(&before[s.end..])) {
+        // It may also end the line, past what closes there (`{a: &x # c` over
+        // `v}` leaves `{a: 7} # c`).
+        let (closing, rest) = before[s.end..].split_at(splice::line_end_after(before, s.end) - s.end);
+        let rest = dense(rest);
+        let ends = is.ends_with(&dense(&before[s.end..]))
+            || is.strip_suffix(&rest[..]).is_some_and(|is| {
+                bound_was.iter().any(|c| {
+                    let marker = entry.syntax_or_default().comments.trailing.map_or(&b""[..], |m| m.open);
+                    is.ends_with(&[&dense(closing)[..], marker, &dense(c)[..]].concat())
+                })
+            });
+        if !is.starts_with(&dense(&before[..kept.entry.min(line)])) || !ends {
             return Err("bytes outside the scalar changed".into());
         }
     }
@@ -182,9 +196,25 @@ fn dense(s: &[u8]) -> Vec<u8> {
     s.iter().copied().filter(|b| !blank(*b)).collect()
 }
 
-/// How many times `one` stands in `all`.
+/// `dense`, but for one `\n` where lines end: a comment's text is not found in
+/// two lines that only read as it when they are joined.
+fn dense_lines(s: &[u8]) -> Vec<u8> {
+    let lines: Vec<Vec<u8>> = s.split(|b| matches!(b, b'\n' | b'\r')).map(dense).filter(|l| !l.is_empty()).collect();
+    lines.join(&b'\n')
+}
+
+/// How many times `one` stands in `all`, no two of them sharing a byte.
 fn times(all: &[u8], one: &[u8]) -> usize {
-    all.windows(one.len()).filter(|w| *w == one).count()
+    let (mut i, mut n) = (0, 0);
+    while i + one.len() <= all.len() {
+        if all[i..].starts_with(one) {
+            n += 1;
+            i += one.len();
+        } else {
+            i += 1;
+        }
+    }
+    n
 }
 
 /// Every comment of `ast`, or of the nodes at and under `top`: its text, less
@@ -197,7 +227,7 @@ fn comments(ast: &AST, top: Option<NodeId>) -> Vec<Vec<u8>> {
         }
         let c = ast.comments(id);
         for c in c.leading.iter().chain(c.trailing.iter()).chain(c.dangling.iter()) {
-            out.push(dense(c.text));
+            out.push(dense_lines(c.text));
         }
     }
     out
@@ -298,7 +328,8 @@ fn deleted(ed: &Editor<'_>, entry: &Entry, doc: &Document, id: NodeId) -> Kept {
         let own = doc.marker_span(&node).map_or(span.start, |m| m.start.min(span.start));
         let line = splice::line_start_before(source, own);
         let start = splice::comment_block_start(source, line, &entry.syntax_or_default()).min(own);
-        let mut end = splice::line_end_after(source, span.end.saturating_sub(1).max(span.start));
+        let last = span.end.saturating_sub(1).max(span.start);
+        let mut end = splice::line_end_after(source, past_block_comments(source, last, span.end, entry));
         if let Some(next) = ast.next(&node) {
             let next = doc.marker_span(&next).unwrap_or(doc.span_of(next.id));
             end = end.min(next.start.max(span.end));
@@ -310,6 +341,26 @@ fn deleted(ed: &Editor<'_>, entry: &Entry, doc: &Document, id: NodeId) -> Kept {
         }
     }
     Kept { gone: Some(top), cut, ..Kept::default() }
+}
+
+/// Where the block comments after the entry that ends at `end` end, with its
+/// separator, or `last` when there are none: they may end on a later line.
+fn past_block_comments(source: &[u8], last: usize, end: usize, entry: &Entry) -> usize {
+    let Some(block) = entry.syntax_or_default().comments.block.filter(|b| !b.close.is_empty()) else { return last };
+    let (mut at, mut i) = (last, end);
+    while i < source.len() {
+        if matches!(source[i], b' ' | b'\t' | b',') {
+            i += 1;
+        } else if source[i..].starts_with(block.open) {
+            let text = i + block.open.len();
+            let Some(close) = source[text..].windows(block.close.len()).position(|w| w == block.close) else { break };
+            i = text + close + block.close.len();
+            at = i - 1;
+        } else {
+            break;
+        }
+    }
+    at
 }
 
 type Made = (String, Result<(), Error>, Kept);
@@ -371,6 +422,7 @@ fn make(ed: &mut Editor<'_>, entry: &Entry, doc: &Document, e: Edit) -> Option<M
                 cut: if scalar { vec![] } else { vec![span] },
                 replaced: (scalar && span.end > span.start).then_some(span),
                 entry: splice::line_start_before(&source, doc.span_of(id).start),
+                wrote: if e.op == 0 { string.to_vec() } else { vec![] },
                 ..Kept::default()
             };
             (format!("set {} ({})", show(&p), if e.op == 1 { "7".into() } else { format!("{string:?}") }), made, kept)

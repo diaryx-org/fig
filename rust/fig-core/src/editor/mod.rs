@@ -1022,7 +1022,7 @@ impl<'l> Editor<'l> {
         while pos < span.end && !span.is_empty() {
             let b = &source[pos];
             if blank.contains(b) {
-                own_line |= *b == b'\n';
+                own_line |= matches!(b, b'\n' | b'\r');
                 pos += 1;
             } else if let Some(m) =
                 if own_line { comments.line } else { comments.trailing }.filter(|m| m.close.is_empty() && source[pos..].starts_with(m.open))
@@ -1041,14 +1041,43 @@ impl<'l> Editor<'l> {
                 break;
             }
         }
-        if let (NodeKind::String(_), None, Some(marker)) = (value.kind, &found.opening, comments.trailing) {
-            // The entry's trailing comment, where it ends the string's first line.
-            let end = line_end_after(source, span.start);
-            let line = trim_end(&source[span.start..end], blank);
-            let text = owned.iter().find_map(|c| c.trailing).map(|c| trim(c.text, blank));
-            if let (Some(text), true) = (text, end <= span.end && source[..end].ends_with(b"\n")) {
-                if line.strip_suffix(text).is_some_and(|l| trim_end(l, blank).ends_with(marker.open)) {
-                    found.opening = Some((span.start + line.len(), text.to_vec()));
+        let led = found.above.len();
+        // Where the value's line ends in a comment of the same text, that one
+        // is no sign afterwards that this one was kept.
+        if let Some((_, text)) = &found.opening {
+            let same = |c: &crate::kit::ast::Comment<'_>| trim(c.text, blank) == text;
+            let trailing = owned.iter().filter(|c| c.trailing.is_some_and(|c| same(&c))).count();
+            if trailing + owned[1].leading.iter().filter(|c| same(c)).count() > 1 {
+                found.above.extend(found.opening.take());
+            }
+        }
+        if let (NodeKind::String(_), Some(marker)) = (value.kind, comments.trailing) {
+            // The entry's trailing comment, where it ends the string's first
+            // line. On a line below the key it leads the value instead (YAML's
+            // `a:` over `| # note`), after any found above it.
+            let start = pos.clamp(span.start, span.end);
+            let end = line_end_after(source, start);
+            let line = trim_end(&source[start..end], blank);
+            let trailing = owned.iter().find_map(|c| c.trailing);
+            let leading = owned[1].leading.iter().skip(led);
+            if end <= span.end && source[..end].ends_with(b"\n") {
+                let texts = trailing.iter().chain(leading).map(|c| trim(c.text, blank));
+                // The longest, since one may end in another (`# a # b`).
+                let opens = texts.filter(|text| {
+                    let head = line.strip_suffix(*text).and_then(|l| trim_end(l, blank).strip_suffix(marker.open));
+                    // Text runs into no marker: `x#` is a string's own.
+                    head.is_some_and(|h| {
+                        h.last().is_none_or(|b| matches!(b, b' ' | b'\t')) || h.iter().all(|b| matches!(b, b'"' | b'\''))
+                    })
+                });
+                let opens = opens.max_by_key(|text| text.len());
+                if let Some(text) = opens {
+                    let comment = (start + line.len(), text.to_vec());
+                    // The key's line may end in one of its own.
+                    match found.opening {
+                        Some(_) => found.above.push(comment),
+                        None => found.opening = Some(comment),
+                    }
                 }
             }
         }
@@ -2813,14 +2842,28 @@ impl<'l> Editor<'l> {
                 // child — a TOML or `.properties` document of one entry, a
                 // bar list's open root of one item — is the format reading
                 // the text as an entry or an item of the root, not as the
-                // value: no reading.
+                // value: no reading. Nor is an empty one read from no text
+                // but a comment (`.properties` given `#x`).
                 ReadSlot::Alone => match only {
+                    None if (is_mapping(&top) || is_sequence(&top))
+                        && matches!(doc.ast.child(&top), Ok(None))
+                        && self.only_a_comment(&text) =>
+                    {
+                        None
+                    }
                     Some(o) if only_blank_around(&text, doc.span(&o)) => None,
                     _ => Some((doc.ast.root, false)),
                 },
             }
         };
         Ok(read.map(|(id, entry)| Reading { doc: Arc::new(doc), id, entry }))
+    }
+
+    /// Whether `text` is blank, or begins with a comment to its line's end.
+    fn only_a_comment(&self, text: &[u8]) -> bool {
+        let text = trim(text, b" \t\r\n");
+        text.is_empty()
+            || self.syntax().comments.line.is_some_and(|m| m.close.is_empty() && text.starts_with(m.open) && find_byte(text, b'\n').is_none())
     }
 
     /// The write guard. A write is a splice chosen by reading the source
@@ -4795,7 +4838,7 @@ impl<'l> Editor<'l> {
             let next = members[i + 1];
             let gap_from = m.body.end.max(m.trail.end);
             let gap = source.get(gap_from..next.body.start).unwrap_or(b"");
-            if find_byte(gap, b'\n').is_none() {
+            if self.line_end_past_comments(gap) == gap.len() {
                 for each in members.iter_mut() {
                     each.trail = Span::new(each.body.end, each.body.end);
                 }
@@ -4827,7 +4870,7 @@ impl<'l> Editor<'l> {
                 (&source[at.body.end..at.trail.start], &source[at.trail.end..gap_end])
             } else {
                 let gap = &source[at.body.end..gap_end];
-                let mut split = find_byte(gap, b'\n').unwrap_or(gap.len());
+                let mut split = self.line_end_past_comments(gap);
                 if split > 0 && gap[split - 1] == b'\r' {
                     split -= 1;
                 }
@@ -5940,6 +5983,24 @@ impl<'l> Editor<'l> {
         Some(Span::new(ts, line_end))
     }
 
+    /// Where the first line to end outside a paired comment ends in `gap`, the
+    /// text between two flow members, or `gap`'s end when none does.
+    fn line_end_past_comments(&self, gap: &[u8]) -> usize {
+        let comments = self.syntax().comments;
+        let mut i = 0;
+        while i < gap.len() && gap[i] != b'\n' {
+            let at = &gap[i..];
+            i = match comments.block.filter(|m| !m.close.is_empty() && at.starts_with(m.open)) {
+                Some(m) => find_from(gap, i + m.open.len(), m.close).map_or(gap.len(), |c| c + m.close.len()),
+                None if comments.trailing.is_some_and(|m| m.close.is_empty() && at.starts_with(m.open)) => {
+                    find_byte_from(gap, i, b'\n').unwrap_or(gap.len())
+                }
+                None => i + 1,
+            };
+        }
+        i
+    }
+
     /// Where the paired comments after `from` end, with the spaces around
     /// them: `a /* c */,` from the end of `a` is the comma. Such a comment
     /// stands before the member's separator, so it is the member's.
@@ -6053,44 +6114,56 @@ impl<'l> Editor<'l> {
                     e = end.min(source.len());
                 }
             }
+            if let Some(q) = self.sep_before_comments(source, s, sep, limit)? {
+                // The separator goes, and the comments after it stay
+                // (`a, // c` leaves `a // c`), since a format with no
+                // trailing separator cannot keep it.
+                let kept = source[q + sep.len()..s].to_vec();
+                return self.replace_at_span(Span::new(q, e), &kept);
+            }
             if !sep.is_empty() && source[limit.start..s].ends_with(sep) {
                 s -= sep.len();
                 while s > limit.start && is_flow_item_ws(source[s - 1]) {
                     s -= 1;
                 }
-            } else if let Some(q) = self.sep_before_line_comment(source, s, sep, limit) {
-                // The previous line ends `a, // c`: its separator goes, and
-                // its comment stays (`a // c`), since a format with no
-                // trailing separator cannot keep it.
-                let kept = source[q + sep.len()..s].to_vec();
-                return self.replace_at_span(Span::new(q, e), &kept);
             }
             self.replace_at_span(Span::new(s, e), b"")
         }
     }
 
-    /// Where the separator `sep` before a trailing comment that ends just
-    /// before `line_end` stands, on that line and inside `limit`
-    /// (`a, // c`); `None` when the line does not end so. The rightmost
-    /// candidate is tried first, so a separator inside the comment is not
-    /// taken for it.
-    fn sep_before_line_comment(&self, source: &[u8], line_end: usize, sep: &[u8], limit: Span) -> Option<usize> {
-        if sep.is_empty() || line_end == 0 {
-            return None;
+    /// Where the separator `sep` after the last value to end by `to` stands,
+    /// inside `limit`, when a comment that ends its line stands between it and
+    /// `to`, last; `None` when none does, or there is no separator. A comment may hold the separator's
+    /// text (`a, // b,`), so this reads forward from the value.
+    fn sep_before_comments(&self, source: &[u8], to: usize, sep: &[u8], limit: Span) -> Result<Option<usize>> {
+        if sep.is_empty() {
+            return Ok(None);
         }
-        let line = line_start_before(source, line_end - 1).max(limit.start);
-        let mut q = line_end;
-        while q > line {
-            q -= 1;
-            if source[q..].starts_with(sep) {
-                if let Some(c) = self.line_end_comment(q, sep) {
-                    if c.end == line_end {
-                        return Some(q);
-                    }
-                }
+        let parsed = self.parsed()?;
+        let ends = (0..parsed.ast.node_count() as NodeId).map(|id| parsed.span_of(id).end);
+        let Some(mut i) = ends.filter(|e| (limit.start..=to).contains(e)).max() else { return Ok(None) };
+        let comments = self.syntax().comments;
+        let (mut found, mut ends_line) = (None, false);
+        while i < to {
+            if found.is_none() && source[i..].starts_with(sep) {
+                found = Some(i);
+                i += sep.len();
+            } else if let Some(m) =
+                [comments.block, comments.trailing, comments.line].into_iter().flatten().find(|m| source[i..].starts_with(m.open))
+            {
+                ends_line = m.close.is_empty();
+                i = if ends_line {
+                    line_end_after(source, i)
+                } else {
+                    let Some(close) = find_from(source, i + m.open.len(), m.close) else { break };
+                    close + m.close.len()
+                };
+            } else {
+                // A blank only some formats have (JSON5's form feed).
+                i += 1;
             }
         }
-        None
+        Ok(found.filter(|_| ends_line))
     }
 
     /// Replace a span of bytes with a new span of bytes. Not aware of the

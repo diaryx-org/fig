@@ -315,6 +315,14 @@
       "steps": [
         { "op": "setValue", "args": [["m"],"hi"], "expect": { "ok": true, "source": "# c1\nm: hi\n" } }
       ]
+    },
+    {
+      "id": "a comment on a line that a lone CR ends is above the entry",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "m:\r# c1\n    {}\n",
+      "steps": [
+        { "op": "setValue", "args": [["m"],"hi"], "expect": { "ok": true, "source": "# c1\nm: hi\n" } }
+      ]
     }
   ]
 }

@@ -141,6 +141,14 @@
       "steps": [
         { "op": "deleteKey", "args": [["x"]], "expect": { "ok": true, "source": "a=v\\\n# c1\n" } }
       ]
+    },
+    {
+      "id": "a value that would be written as a comment is refused, not lost",
+      "note": "Found by the `edit` fuzz target.",
+      "source": "x\nx\\\n",
+      "steps": [
+        { "op": "setValue", "args": [["x"],"#y"], "expect": { "ok": false, "status": "UnsupportedOperation" } }
+      ]
     }
   ]
 }

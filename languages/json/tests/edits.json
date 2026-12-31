@@ -483,6 +483,24 @@
       "steps": [
         { "op": "setValue", "args": [["a", "b"], 2], "expect": { "ok": true, "source": "{\"t\": 1, \"a\": {\"b\": 2}}" } }
       ]
+    },
+    {
+      "id": "a delete leaves a comma that ends the comment before it, and takes the separator",
+      "note": "Found by the `edit` fuzz target.",
+      "dialect": "json5",
+      "source": "{a: 1, // one,\nb: 2\n}",
+      "steps": [
+        { "op": "deleteKey", "args": [["b"]], "expect": { "ok": true, "source": "{a: 1 // one,\n}" } }
+      ]
+    },
+    {
+      "id": "a reorder writes no comment inside a block comment of several lines",
+      "note": "Found by the `edit` fuzz target.",
+      "dialect": "json5",
+      "source": "{a: 1 /* x\ny */, b: 2 // z\n}",
+      "steps": [
+        { "op": "reorderKeys", "args": [[], ["b", "a"]], "expect": { "ok": true, "source": "{b: 2 /* x\ny */, a: 1 // z\n}" } }
+      ]
     }
   ]
 }

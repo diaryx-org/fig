@@ -72,7 +72,7 @@ verify_after_bump = true
 tag_starts
 > *
 > > workflow = release.yml
-> > does = uploads fig-kit, fig-core, fig-macros, fig and the ten language crates to crates.io
+> > does = uploads fig-kit, fig-core, fig-macros, fig, the ten language crates and fig-cli to crates.io
 > *
 > > workflow = release-npm.yml
 > > does = publishes @diaryx/fig and each language's package to npm

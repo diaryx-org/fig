@@ -20,9 +20,9 @@ use std::path::Path;
 const LICENSE_FILES: &[&str] = &["LICENSE-MIT", "LICENSE-APACHE"];
 
 /// The crates that carry the licenses, before the languages: the binding and
-/// its derive macros, the kit, and the core. Each language's crate
+/// its derive macros, the kit, the core, and the CLI. Each language's crate
 /// (`languages/<name>/`) follows, from [`crate_dirs`].
-const FIXED_CRATE_DIRS: &[&str] = &["bindings/rust/fig", "bindings/rust/fig-macros", "rust/fig-kit", "rust/fig-core"];
+const FIXED_CRATE_DIRS: &[&str] = &["bindings/rust/fig", "bindings/rust/fig-macros", "rust/fig-kit", "rust/fig-core", "rust/fig-cli"];
 
 /// The repo-root README, which the `fig` crate carries as its own so crates.io
 /// has a page to render. Named once here because it is the file this task is

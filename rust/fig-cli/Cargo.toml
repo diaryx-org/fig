@@ -4,7 +4,20 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-description = "fig's command-line tool, in Rust"
+description = "The `fig` command-line tool: read, edit in place, format, convert and check JSON, YAML, TOML, ZON, figl, INI, dotenv, properties, plist and NestedText."
+repository = "https://github.com/diaryx-org/fig"
+homepage = "https://github.com/diaryx-org/fig"
+documentation = "https://docs.rs/fig-cli"
+readme = "README.md"
+keywords = ["config", "fig", "cli", "yaml", "json"]
+categories = ["command-line-utilities", "config"]
+include = [
+    "src/**/*",
+    "tests/**/*",
+    "README.md",
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+]
 
 [[bin]]
 name = "fig"
